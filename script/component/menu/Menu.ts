@@ -268,10 +268,18 @@ export class Menu<EventMap extends MenuEventMap = MenuEventMap> extends Abstract
 
 		//item.render(li);
 
-		// cleanup li when item is removed
-		item.on("remove", () => {
-			li.remove();
-		});
+		// Clean up the li when the item is removed or moved to another component, like a toolbar that takes a button back
+		// from its overflow menu. Moving fires "detach" and not "remove". "detach" also fires when this menu itself is
+		// detached, but then the item stays in this menu.
+		const cleanup = () => {
+			if (item.parent !== this) {
+				li.remove();
+				item.un("remove", cleanup);
+				item.un("detach", cleanup);
+			}
+		};
+		item.on("remove", cleanup);
+		item.on("detach", cleanup);
 
 		return li;
 	}
