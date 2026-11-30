@@ -267,6 +267,10 @@ html {
 
 
 	.main-3-col {
+		// The west and east panels slide out of view. Clip them, so the page can't be scrolled sideways to a closed panel.
+		position: relative;
+		overflow: clip;
+
 		.west {
 			position:absolute;
 			top: 0;
