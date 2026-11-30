@@ -34,5 +34,33 @@ describe('TextField class', () => {
 
 	});
 
+	describe("Password managers", () => {
+
+		const ignored = (c: ReturnType<typeof textfield>) => ["1pIgnore", "bwignore", "lpignore", "formType"].filter(k => k in c.input.dataset);
+
+		it('Leaves new-password fields to password managers', function () {
+			const c = textfield({type: "password", autocomplete: "new-password"});
+			expect(c.input.autocomplete).to.equal("new-password");
+			expect(c.ignorePasswordManagers).to.equal(false);
+			expect(ignored(c)).to.deep.equal([]);
+		});
+
+		it('Tells password managers to ignore fields with autocomplete off', function () {
+			const c = textfield({autocomplete: "off"});
+			expect(c.ignorePasswordManagers).to.equal(true);
+			expect(ignored(c)).to.have.length(4);
+		});
+
+		it('Tells password managers to ignore a new-password field with ignorePasswordManagers', function () {
+			const c = textfield({type: "password", autocomplete: "new-password", ignorePasswordManagers: true});
+			expect(c.input.autocomplete).to.equal("new-password");
+			expect(ignored(c)).to.have.length(4);
+
+			c.ignorePasswordManagers = false;
+			expect(ignored(c)).to.deep.equal([]);
+		});
+
+	});
+
 
 });

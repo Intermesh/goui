@@ -148,6 +148,9 @@ export abstract class InputField<EventMap extends InputFieldEventMap = InputFiel
 	/**
 	 * Autocomplete value
 	 *
+	 * "off" also sets {@link ignorePasswordManagers}. Use "new-password" for a new password of the user and its
+	 * confirmation field, so password managers can generate and save it.
+	 *
 	 * @link https://developer.mozilla.org/en-US/docs/Web/HTML/Attributes/autocomplete
 	 *
 	 * @param autocomplete
@@ -156,17 +159,41 @@ export abstract class InputField<EventMap extends InputFieldEventMap = InputFiel
 	set autocomplete(autocomplete: AutoFill) {
 		this.input!.autocomplete = autocomplete;
 
-		if(autocomplete == "off" || autocomplete == 'new-password') {
-			// Password manager don't listen to "off" so we must set their own variants :(
-			this.input!.dataset['1pIgnore'] = "true"; //1Password
-			this.input!.dataset['bwignore'] = "true"; //Bitwarden
-			this.input!.dataset['lpignore'] = "true"; //Lastpass
-			this.input!.dataset['formType'] = "other"; //Dashlane
+		if(autocomplete == "off") {
+			this.ignorePasswordManagers = true;
 		}
 	}
 
 	get autocomplete() {
 		return this.input!.autocomplete;
+	}
+
+	/**
+	 * Ask password managers to leave this field alone: no autofill, no generated password and no prompt to save it.
+	 *
+	 * Password managers don't listen to autocomplete="off", so this sets their own attributes. Use it for passwords
+	 * that aren't the user's own login, like one an admin sets for another user, a server password or an encryption
+	 * password. Combine it with autocomplete "new-password", which stops browsers from filling in the saved login.
+	 *
+	 * @param ignore
+	 */
+	set ignorePasswordManagers(ignore: boolean) {
+		const ds = this.input!.dataset;
+		if(ignore) {
+			ds['1pIgnore'] = "true"; //1Password
+			ds['bwignore'] = "true"; //Bitwarden
+			ds['lpignore'] = "true"; //Lastpass
+			ds['formType'] = "other"; //Dashlane
+		} else {
+			delete ds['1pIgnore'];
+			delete ds['bwignore'];
+			delete ds['lpignore'];
+			delete ds['formType'];
+		}
+	}
+
+	get ignorePasswordManagers() {
+		return this.input!.dataset['bwignore'] === "true";
 	}
 
 	/**
