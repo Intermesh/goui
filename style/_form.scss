@@ -248,6 +248,7 @@
 	border: 0;
 	padding: util.dp(11) util.dp(16);
 	width: 100%;
+	min-width: 0; // shrink with the field. Safari and Firefox keep an input at its intrinsic width of 20 characters
 	color: config.$colorText;
 	display: block;// for text area which has inline-block by default and gets some extra margin
 

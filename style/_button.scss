@@ -295,6 +295,9 @@
 	> .goui-form-field {
 		//adjust to match button height. Take off 3px of padding at top and bottom
 		align-self: center;
+		// allow shrinking below the input's intrinsic width. Safari doesn't, so the search field of a search button
+		// made the toolbar wider than the screen on an iPhone
+		min-width: 0;
 		padding: 0;// util.dp(8) 0 0;
 		.hint {
 			display: none;
