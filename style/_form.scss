@@ -681,6 +681,22 @@
 	&.date {
 		input.control {
 			white-space: nowrap; // for ios date field
+
+			// Safari on iOS draws the native date control with its own margin and line height, which made the
+			// field taller than the other fields. Draw it as a plain input there. Only on iOS, so desktop
+			// browsers keep their calendar button.
+			@supports (-webkit-touch-callout: none) {
+				-webkit-appearance: none;
+				appearance: none;
+				line-height: config.$baseLineHeight;
+
+				&::-webkit-date-and-time-value {
+					margin: 0;
+					min-height: config.$baseLineHeight;
+					line-height: config.$baseLineHeight;
+					text-align: left;
+				}
+			}
 		}
 	}
 
