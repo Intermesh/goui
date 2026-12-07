@@ -70,6 +70,14 @@ export class DataSourceStore<
 	public monitorChanges = true;
 
 	/**
+	 * Also reload right away when none of the bound components is visible
+	 *
+	 * By default the reload waits until a bound component becomes visible. Turn it on for a store that more than its
+	 * components depend on, like a count on a button for a list in a hidden panel.
+	 */
+	public reloadWhenHidden = false;
+
+	/**
 	 * Builds record from entity
 	 * @param entity
 	 */
@@ -121,7 +129,7 @@ export class DataSourceStore<
 			return;
 		}
 
-		if (!this.components.length || this.hasVisibleComponent()) {
+		if (this.reloadWhenHidden || !this.components.length || this.hasVisibleComponent()) {
 			void this.reload();
 		} else {
 			this.dirty = true;
@@ -607,6 +615,11 @@ export type DataSourceStoreConfig<DataSource extends AbstractDataSource, RecordT
 		 * 	```
 		 */
 		relations?: Relation<DefaultEntity>,
+
+		/**
+		 * Also reload right away when none of the bound components is visible. See {@link DataSourceStore.reloadWhenHidden}.
+		 */
+		reloadWhenHidden?: boolean,
 
 		/**
 		 * Event listeners
