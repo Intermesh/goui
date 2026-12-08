@@ -56,11 +56,21 @@
     -moz-user-select: none;
   }
 
+  // One end of a row is out of view when the table scrolls horizontally. Square rows from edge to edge then. Table.ts
+  // sets the class.
+  &.overflow-x tbody tr.data {
+    --row-radius-top: 0;
+    --row-radius-bottom: 0;
+    // with a unit: calc(100% - 0) is invalid and makes the row line fill the cell
+    --row-inset: 0px;
+    --row-line-inset: 0px;
+  }
+
   &.no-row-lines {
 
     tbody {
-      tr {
-        border-bottom: 1px solid transparent;
+      tr.data > td {
+        background-image: none;
       }
     }
 
@@ -89,7 +99,72 @@
       }
 
       &.data {
-        background-color: var(--row-bg, transparent);
+				--row-radius-top: #{config.$tableRowBorderRadius};
+				--row-radius-bottom: #{config.$tableRowBorderRadius};
+				--row-inset: #{config.$tableRowInset};
+				// the row line starts where the rounded corner of the row colour ends
+				--row-line-inset: #{config.$tableRowInset + config.$tableRowBorderRadius};
+
+				// The row colour is painted on a pseudo element of each cell, so it can have rounded corners and space at the
+				// sides like a button. Not on the row: browsers make an extra cell of a pseudo element of a tr. The cell is a
+				// stacking context, so z-index -1 paints the colour between the cell's background and its content.
+				//
+				// The row line is a background image of the cells, so it can start and end where the rounded corners do. A
+				// border on the row isn't drawn in a table with separate borders. 1px more padding keeps room for it. Not a
+				// border: the cell clips the row colour at its padding box (overflow: hidden), so it can't cover a border.
+				> td {
+					isolation: isolate;
+					padding-bottom: calc(#{util.dp(8)} + 1px);
+					background-image: linear-gradient(#{config.$colorDivider}, #{config.$colorDivider});
+					background-repeat: no-repeat;
+					background-position: left bottom;
+					background-size: 100% 1px;
+
+					&:first-child {
+						background-position: right bottom;
+						background-size: calc(100% - var(--row-line-inset)) 1px;
+					}
+
+					&:last-child {
+						background-position: left bottom;
+						background-size: calc(100% - var(--row-line-inset)) 1px;
+					}
+
+					&:first-child:last-child {
+						background-position: center bottom;
+						background-size: calc(100% - 2 * var(--row-line-inset)) 1px;
+					}
+
+					&::before {
+						content: "";
+						position: absolute;
+						inset: 0;
+						z-index: -1;
+						background-color: var(--row-bg, transparent);
+						pointer-events: none;
+					}
+
+					&:first-child::before {
+						left: var(--row-inset);
+						border-top-left-radius: var(--row-radius-top);
+						border-bottom-left-radius: var(--row-radius-bottom);
+					}
+
+					&:last-child::before {
+						right: var(--row-inset);
+						border-top-right-radius: var(--row-radius-top);
+						border-bottom-right-radius: var(--row-radius-bottom);
+					}
+				}
+
+				// Selected rows next to each other look like one block
+				&.selected + tr.data.selected {
+					--row-radius-top: 0;
+				}
+
+				&.selected:has(+ tr.data.selected) {
+					--row-radius-bottom: 0;
+				}
 
         &:hover {
           --row-bg: #{config.$colorHover};
@@ -301,10 +376,10 @@
   //}
 
 	// Sticky cells need an opaque background, or the cells scrolling under them show through. The row state colours are
-	// translucent, so paint the row colour (--row-bg) over the surface the table is on (--table-surface).
+	// translucent, so the row colour (--row-bg) of the cell's ::before is painted over the surface the table is on
+	// (--table-surface).
 	td.sticky-col {
 		background-color: var(--table-surface, #{config.$surfaceMid});
-		background-image: linear-gradient(var(--row-bg, transparent), var(--row-bg, transparent));
 
 		position: sticky;
 		z-index: 1;

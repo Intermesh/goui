@@ -70,6 +70,9 @@ $colorNoticeBg: var(--bg-notice) !default;
 $borderRadius: util.dp(8) !default;
 $formFieldBorderRadius: util.dp(10) !default;
 $buttonBorderRadius: util.dp(12) !default;
+// Hover and selection of table rows. Set the radius to 0 for square rows.
+$tableRowBorderRadius: $buttonBorderRadius !default;
+$tableRowInset: util.dp(8) !default;
 $padding: util.dp(8) !default;
 
 $curveStandard: cubic-bezier(0.4, 0.0, 0.2, 1) !default;

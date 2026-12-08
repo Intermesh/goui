@@ -879,6 +879,9 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 	/**
 	 * Keeps the visible width of the container in the CSS variable --goui-table-visible-width. The empty state uses it to
 	 * stay in the centre of the visible area when the table is wider than its container and scrolls horizontally.
+	 *
+	 * Also sets the class "overflow-x" when the table is wider than its container. The rows then have square corners,
+	 * because one end of a row is out of view.
 	 */
 	private observeVisibleWidth() {
 		let ro: ResizeObserver | undefined;
@@ -893,9 +896,13 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 				const width = this.getContainerWidth();
 				if(width) {
 					this.el.style.setProperty("--goui-table-visible-width", width + "px");
+					// 1px margin for rounding of fractional widths
+					this.el.classList.toggle("overflow-x", this.el.offsetWidth > width + 1);
 				}
 			});
 			ro.observe(parent);
+			// the table changes width without its container when a column is resized, hidden or shown
+			ro.observe(this.el);
 		}).on("detach", () => {
 			ro?.disconnect();
 			ro = undefined;
