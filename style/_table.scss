@@ -378,11 +378,21 @@
 	// Sticky cells need an opaque background, or the cells scrolling under them show through. The row state colours are
 	// translucent, so the row colour (--row-bg) of the cell's ::before is painted over the surface the table is on
 	// (--table-surface).
-	td.sticky-col {
-		background-color: var(--table-surface, #{config.$surfaceMid});
-
+	//
+	// Cells are only sticky when the table scrolls horizontally (Table.ts sets the class). When it fits, nothing passes
+	// under them, and a sticky cell would differ from the rest of the row: browsers paint it on its own layer, which can
+	// leave a 1px seam in the row colour between two selected rows, and --table-surface may not be the colour of the
+	// panel behind the table.
+	&.overflow-x td.sticky-col {
 		position: sticky;
 		z-index: 1;
+		background-color: var(--table-surface, #{config.$surfaceMid});
+	}
+
+	// Table.ts sets left or right for the sticky position. They would move a cell that is positioned relatively.
+	&:not(.overflow-x) td.sticky-col {
+		left: auto !important;
+		right: auto !important;
 	}
 
 	// marks the edge of the frozen columns
