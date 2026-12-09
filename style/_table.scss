@@ -208,8 +208,9 @@
 				cursor: default;
 
 
-        // like the headers of the ExtJS grids in GroupOffice (--bg-background)
-        background-color: config.$surfaceMid;
+        // Like the headers of the ExtJS grids in GroupOffice, of which the dark theme sets its own --bg-background.
+        // GOUI's theme sets it to --bg-mid.
+        background-color: var(--bg-background, #{config.$surfaceMid});
 				font: config.$fontBase;
 				font-size: .8em;
         padding: util.dp(8) util.dp(8);
