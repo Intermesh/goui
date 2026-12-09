@@ -208,7 +208,8 @@
 				cursor: default;
 
 
-        background-color: config.$surfaceLow;
+        // like the headers of the ExtJS grids in GroupOffice (--bg-background)
+        background-color: config.$surfaceMid;
 				font: config.$fontBase;
 				font-size: .8em;
         padding: util.dp(8) util.dp(8);
