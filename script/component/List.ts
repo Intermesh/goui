@@ -571,15 +571,23 @@ export class List<StoreType extends Store = Store, EventMapType extends ListEven
 	 * Remove the rows of blank placeholders
 	 */
 	protected hideSkeleton() {
-		this.skeletonEl?.remove();
+		if(!this.skeletonEl) {
+			return;
+		}
+		this.skeletonEl.remove();
 		this.skeletonEl = undefined;
+		if(this.emptyEl) {
+			this.emptyEl.hidden = this.store.count() > 0;
+		}
 	}
 
 	/**
 	 * The number of placeholder rows: enough to fill the visible part of the list
+	 *
+	 * A list without a height yet, like the suggestions in a menu that is about to open, gets 3 rows.
 	 */
 	protected skeletonRowCount() {
-		const height = this.parent?.el.clientHeight || this.el.clientHeight || 400;
+		const height = this.parent?.el.clientHeight || this.el.clientHeight;
 		return Math.min(20, Math.max(3, Math.ceil(height / 48)));
 	}
 

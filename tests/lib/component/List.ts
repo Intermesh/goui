@@ -121,6 +121,7 @@ describe("List class", () => {
 			l.onStoreLoadException({reason: "test", target: l.store} as any);
 
 			expect(l.el.querySelector(".goui-skeleton")).to.equal(null);
+			expect(l.el.querySelector(".goui-empty-state")!.parentElement!.hidden).to.equal(false);
 
 			l.remove();
 			document.querySelectorAll(".goui-window").forEach(w => w.remove());
