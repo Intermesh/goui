@@ -250,6 +250,26 @@ html {
 	height: 100%;
 }
 
+// A west panel that slides over the rest. Add the "active" class to show it.
+@mixin sliding-west {
+	position:absolute;
+	top: 0;
+	bottom: 0;
+	background-color: var(--bg-mid);
+
+	z-index: 301;
+
+
+	transform: translate3d(-100%, 0, 0);
+	transition: transform 100ms cubic-bezier(0.32, 0, 0.67, 0);
+
+	&.active {
+		border-right: config.$borderWidth solid config.$colorBorder;
+		box-shadow: 10px 0 5px -2px config.$ambient;
+		transform: translate3d(0, 0, 0);
+	}
+}
+
 @media only screen and ((max-width: config.$breakpointMedium)) {
 
 	.goui.not-medium-device {
@@ -272,22 +292,26 @@ html {
 		overflow: clip;
 
 		.west {
-			position:absolute;
-			top: 0;
-			bottom: 0;
-			background-color: var(--bg-mid);
+			@include sliding-west;
+		}
+	}
+}
 
-			z-index: 301;
+@media only screen and ((max-width: config.$breakpointSmall)) {
+	// Like .main-3-col, but only on small devices, for a container that has room for its west panel on larger screens,
+	// like a window
+	.goui.slide-out-west {
+		position: relative;
+		overflow: clip;
 
+		> .west {
+			@include sliding-west;
+			max-width: 85%;
+		}
 
-			transform: translate3d(-100%, 0, 0);
-			transition: transform 100ms cubic-bezier(0.32, 0, 0.67, 0);
-
-			&.active {
-				border-right: config.$borderWidth solid config.$colorBorder;
-				box-shadow: 10px 0 5px -2px config.$ambient;
-				transform: translate3d(0, 0, 0);
-			}
+		// the splitter
+		> hr.draggable {
+			display: none;
 		}
 	}
 }
