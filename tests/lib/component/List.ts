@@ -66,4 +66,87 @@ describe("List class", () => {
 			l.remove();
 		});
 	});
+
+	describe("loadingSkeleton", () => {
+
+		const createList = () => {
+			const s = store();
+			const l = list({
+				store: s,
+				renderer: r => [comp({text: r.name})]
+			});
+			root.items.add(l);
+			return l;
+		}
+
+		it("Shows placeholder rows instead of the empty state while the first rows load", function () {
+			const l = createList();
+
+			l.store.fire("beforeload", {append: false});
+
+			expect(l.el.querySelectorAll(".goui-skeleton li").length).to.be.greaterThan(0);
+			expect(l.el.querySelector(".goui-skeleton .data")).to.equal(null);
+			expect(l.el.querySelector(".goui-empty-state")!.parentElement!.hidden).to.equal(true);
+
+			l.remove();
+		});
+
+		it("Doesn't add the placeholder rows twice", function () {
+			const l = createList();
+
+			l.store.fire("beforeload", {append: false});
+			l.store.fire("beforeload", {append: false});
+
+			expect(l.el.querySelectorAll(".goui-skeleton").length).to.equal(1);
+
+			l.remove();
+		});
+
+		it("Removes the placeholder rows when the rows are loaded", function () {
+			const l = createList();
+
+			l.store.fire("beforeload", {append: false});
+			l.store.loadData([{name: "A"}], false);
+
+			expect(l.el.querySelector(".goui-skeleton")).to.equal(null);
+			expect(l.el.querySelectorAll(".data").length).to.equal(1);
+
+			l.remove();
+		});
+
+		it("Removes the placeholder rows when loading fails", function () {
+			const l = createList();
+
+			l.store.fire("beforeload", {append: false});
+			l.onStoreLoadException({reason: "test", target: l.store} as any);
+
+			expect(l.el.querySelector(".goui-skeleton")).to.equal(null);
+
+			l.remove();
+			document.querySelectorAll(".goui-window").forEach(w => w.remove());
+		});
+
+		it("Keeps the rows when it reloads", function () {
+			const l = createList();
+			l.store.loadData([{name: "A"}], false);
+
+			l.store.fire("beforeload", {append: false});
+
+			expect(l.el.querySelector(".goui-skeleton")).to.equal(null);
+			expect(l.el.querySelectorAll(".data").length).to.equal(1);
+
+			l.remove();
+		});
+
+		it("Shows no placeholder rows when they are turned off", function () {
+			const l = createList();
+			l.loadingSkeleton = false;
+
+			l.store.fire("beforeload", {append: false});
+
+			expect(l.el.querySelector(".goui-skeleton")).to.equal(null);
+
+			l.remove();
+		});
+	});
 });

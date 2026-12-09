@@ -6,7 +6,7 @@
 
 import {comp, Component, ComponentState, createComponent} from "../Component.js";
 import {Store} from "../../data/Store.js";
-import {ArrayUtil, FunctionUtil, ObjectUtil} from "../../util/index";
+import {ArrayUtil, E, FunctionUtil, ObjectUtil} from "../../util/index";
 import {menu, Menu} from "../menu/Menu.js";
 import {checkbox, CheckboxField} from "../form/index";
 import {Notifier} from "../../Notifier.js";
@@ -1110,6 +1110,22 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 	}
 
 	protected groupSelector = "tbody";
+
+	protected renderSkeleton(count: number): HTMLElement {
+		const tbody = document.createElement("tbody"),
+			columns = this.columns.filter(c => !c.hidden);
+
+		for(let i = 0; i < count; i++) {
+			const tr = document.createElement("tr");
+			for(let c = 0; c < columns.length; c++) {
+				const td = document.createElement("td");
+				td.append(E("div").cls("bar"));
+				tr.append(td);
+			}
+			tbody.append(tr);
+		}
+		return tbody;
+	}
 
 	protected renderGroup(record: any): HTMLElement {
 

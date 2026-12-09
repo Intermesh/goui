@@ -1,0 +1,53 @@
+@use "config";
+@use "util";
+
+// Rows of blank placeholders while a list or table loads its first rows, see List.loadingSkeleton
+.goui-skeleton {
+	pointer-events: none;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+
+	> li,
+	> tr > td {
+		padding: util.dp(14) util.dp(16);
+	}
+
+	.bar {
+		height: util.dp(12);
+		width: 70%;
+		max-width: util.dp(320);
+		border-radius: util.dp(6);
+		background: linear-gradient(90deg, config.$surfaceHigh 30%, config.$surfaceHighest 50%, config.$surfaceHigh 70%);
+		background-size: 300% 100%;
+		animation: goui-skeleton-shimmer 1.6s linear infinite;
+	}
+
+	// different lengths, so it looks like text
+	> :nth-child(3n + 2) .bar {
+		width: 45%;
+	}
+
+	> :nth-child(3n) .bar {
+		width: 85%;
+	}
+
+	> tr > td:nth-child(2n) .bar {
+		width: 55%;
+	}
+}
+
+@keyframes goui-skeleton-shimmer {
+	0% {
+		background-position: 100% 0;
+	}
+	100% {
+		background-position: 0 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.goui-skeleton .bar {
+		animation: none;
+	}
+}

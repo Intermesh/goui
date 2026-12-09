@@ -180,6 +180,15 @@ export class List<StoreType extends Store = Store, EventMapType extends ListEven
 	protected emptyStateTag: keyof HTMLElementTagNameMap = 'div';
 	private emptyEl?: HTMLElement
 
+	/**
+	 * Show rows of blank placeholders while the list loads its first rows, instead of the mask
+	 *
+	 * When the list already has rows, a reload shows the mask, so the rows and the selection stay visible.
+	 */
+	public loadingSkeleton = true;
+
+	private skeletonEl?: HTMLElement;
+
 	private rowSelect?: RowSelect<StoreType, storeRecordType<StoreType>>;
 
 	/**
@@ -415,12 +424,17 @@ export class List<StoreType extends Store = Store, EventMapType extends ListEven
 
 	public onStoreLoadException(ev:StoreEventMap['loadexception']) {
 		void Window.error(ev.reason);
+		this.hideSkeleton();
 		this.unmask();
 	}
 
 
 	public onBeforeStoreLoad(ev:StoreEventMap['beforeload']) {
-		this.mask()
+		if(this.loadingSkeleton && !ev.append && this.store.count() == 0) {
+			this.showSkeleton();
+		} else {
+			this.mask();
+		}
 
 		if(this.store.loaded && !ev.append) {
 			// when loading (not reloading, then this.store.loaded is false) we want to reset the parent's scrolltop
@@ -431,6 +445,7 @@ export class List<StoreType extends Store = Store, EventMapType extends ListEven
 	}
 
 	public onStoreLoad() {
+		this.hideSkeleton();
 		this.unmask();
 		if (this.emptyEl) {
 			this.emptyEl.hidden = this.store.count() > 0;
@@ -536,6 +551,54 @@ export class List<StoreType extends Store = Store, EventMapType extends ListEven
 		this.renderRows(this.store.all());
 	}
 
+	/**
+	 * Show the rows of blank placeholders, see {@link loadingSkeleton}
+	 */
+	protected showSkeleton() {
+		if(this.skeletonEl) {
+			return;
+		}
+		if(this.emptyEl) {
+			this.emptyEl.hidden = true;
+		}
+		this.skeletonEl = this.renderSkeleton(this.skeletonRowCount());
+		this.skeletonEl.classList.add("goui-skeleton");
+		this.skeletonEl.setAttribute("aria-hidden", "true");
+		this.el.append(this.skeletonEl);
+	}
+
+	/**
+	 * Remove the rows of blank placeholders
+	 */
+	protected hideSkeleton() {
+		this.skeletonEl?.remove();
+		this.skeletonEl = undefined;
+	}
+
+	/**
+	 * The number of placeholder rows: enough to fill the visible part of the list
+	 */
+	protected skeletonRowCount() {
+		const height = this.parent?.el.clientHeight || this.el.clientHeight || 400;
+		return Math.min(20, Math.max(3, Math.ceil(height / 48)));
+	}
+
+	/**
+	 * Render the placeholder rows. The rows don't have the "data" class of real rows, so selection and keyboard
+	 * navigation skip them.
+	 *
+	 * @param count The number of rows
+	 */
+	protected renderSkeleton(count: number): HTMLElement {
+		const ul = document.createElement("ul");
+		for(let i = 0; i < count; i++) {
+			const li = document.createElement("li");
+			li.append(E("div").cls("bar"));
+			ul.append(li);
+		}
+		return ul;
+	}
+
 	public focusRow(index: number) {
 
 		const tr = this.getRowElements()[index];
@@ -562,6 +625,7 @@ export class List<StoreType extends Store = Store, EventMapType extends ListEven
 
 	protected rerender() {
 		this.emptyEl = undefined;
+		this.skeletonEl = undefined;
 		this.groupEl = undefined;
 		this.lastGroup = JSON.stringify("");
 		this.el.innerHTML = "";
