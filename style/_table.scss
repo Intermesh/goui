@@ -88,6 +88,16 @@
 
 
 
+  // Space between the headers and the first row. Not coloured when the row is hovered or selected.
+  thead + tbody > tr:first-child > td,
+  &.skeleton-loading > tbody.goui-skeleton > tr:first-child > td {
+    padding-top: calc(#{util.dp(8)} + #{util.dp(8)});
+
+    &::before {
+      top: util.dp(8);
+    }
+  }
+
   tbody {
     tr {
       position: relative;
