@@ -131,10 +131,41 @@ describe("List class", () => {
 			const l = createList();
 			l.store.loadData([{name: "A"}], false);
 
-			l.store.fire("beforeload", {append: false});
+			l.store.fire("beforeload", {append: false, reload: true});
 
 			expect(l.el.querySelector(".goui-skeleton")).to.equal(null);
+			expect(l.el.classList.contains("skeleton-loading")).to.equal(false);
 			expect(l.el.querySelectorAll(".data").length).to.equal(1);
+
+			l.remove();
+		});
+
+		it("Hides the rows while it loads other rows", function () {
+			const l = createList();
+			l.store.loadData([{name: "A"}], false);
+
+			l.store.fire("beforeload", {append: false, reload: false});
+
+			expect(l.el.querySelector(".goui-skeleton")).to.not.equal(null);
+			expect(l.el.classList.contains("skeleton-loading")).to.equal(true);
+
+			l.store.loadData([{name: "B"}], false);
+
+			expect(l.el.querySelector(".goui-skeleton")).to.equal(null);
+			expect(l.el.classList.contains("skeleton-loading")).to.equal(false);
+
+			l.remove();
+		});
+
+		it("Adds a few placeholder rows below the rows when it loads more", function () {
+			const l = createList();
+			l.store.loadData([{name: "A"}], false);
+
+			l.store.fire("beforeload", {append: true, reload: false});
+
+			expect(l.el.querySelectorAll(".goui-skeleton li").length).to.equal(3);
+			expect(l.el.lastElementChild!.classList.contains("goui-skeleton")).to.equal(true);
+			expect(l.el.classList.contains("skeleton-loading")).to.equal(false);
 
 			l.remove();
 		});

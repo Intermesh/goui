@@ -181,9 +181,11 @@ export class List<StoreType extends Store = Store, EventMapType extends ListEven
 	private emptyEl?: HTMLElement
 
 	/**
-	 * Show rows of blank placeholders while the list loads its first rows, instead of the mask
+	 * Show rows of blank placeholders instead of the mask while the list loads
 	 *
-	 * When the list already has rows, a reload shows the mask, so the rows and the selection stay visible.
+	 * - A load of other rows, like after a filter changed, hides the rows and shows placeholders.
+	 * - Loading more rows when scrolling down adds a few placeholders below the rows.
+	 * - {@link Store.reload()} refreshes the same rows, so it shows the mask and the rows and selection stay visible.
 	 */
 	public loadingSkeleton = true;
 
@@ -430,10 +432,10 @@ export class List<StoreType extends Store = Store, EventMapType extends ListEven
 
 
 	public onBeforeStoreLoad(ev:StoreEventMap['beforeload']) {
-		if(this.loadingSkeleton && !ev.append && this.store.count() == 0) {
-			this.showSkeleton();
-		} else {
+		if(!this.loadingSkeleton || (ev.reload && this.store.count() > 0)) {
 			this.mask();
+		} else {
+			this.showSkeleton(ev.append);
 		}
 
 		if(this.store.loaded && !ev.append) {
@@ -553,15 +555,21 @@ export class List<StoreType extends Store = Store, EventMapType extends ListEven
 
 	/**
 	 * Show the rows of blank placeholders, see {@link loadingSkeleton}
+	 *
+	 * @param append Add a few placeholders below the rows instead of replacing the rows
 	 */
-	protected showSkeleton() {
+	protected showSkeleton(append = false) {
 		if(this.skeletonEl) {
 			return;
 		}
 		if(this.emptyEl) {
 			this.emptyEl.hidden = true;
 		}
-		this.skeletonEl = this.renderSkeleton(this.skeletonRowCount());
+		if(!append) {
+			// the rows of the previous load
+			this.el.classList.add("skeleton-loading");
+		}
+		this.skeletonEl = this.renderSkeleton(append ? 3 : this.skeletonRowCount());
 		this.skeletonEl.classList.add("goui-skeleton");
 		this.skeletonEl.setAttribute("aria-hidden", "true");
 		this.el.append(this.skeletonEl);
@@ -571,6 +579,8 @@ export class List<StoreType extends Store = Store, EventMapType extends ListEven
 	 * Remove the rows of blank placeholders
 	 */
 	protected hideSkeleton() {
+		// also after a rerender, which removed the placeholders already
+		this.el.classList.remove("skeleton-loading");
 		if(!this.skeletonEl) {
 			return;
 		}

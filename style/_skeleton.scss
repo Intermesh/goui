@@ -37,6 +37,14 @@
 	}
 }
 
+// The rows of the previous load while other rows load
+.skeleton-loading {
+	> ul:not(.goui-skeleton),
+	> tbody:not(.goui-skeleton) {
+		display: none;
+	}
+}
+
 @keyframes goui-skeleton-shimmer {
 	0% {
 		background-position: 100% 0;

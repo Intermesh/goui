@@ -51,7 +51,12 @@ export interface StoreEventMap<RecordType extends StoreRecord = StoreRecord> ext
 		/**
 		 * Whether the records were added to the store.
 		 */
-		append: boolean
+		append: boolean,
+		/**
+		 * Whether {@link Store.reload()} refreshes the records of the same query. Otherwise the store loads other records, like
+		 * after a filter changed.
+		 */
+		reload: boolean
 	}
 	/**
 	 * Fires when data is loaded into the store
@@ -107,6 +112,7 @@ export class Store<RecordType extends StoreRecord  = StoreRecord> extends Collec
 
 	private _loading?: Promise<RecordType[]>;
 	private _loaded = false;
+	private reloading = false;
 
 	/**
 	 * Sort the data on field and direction
@@ -207,7 +213,13 @@ export class Store<RecordType extends StoreRecord  = StoreRecord> extends Collec
 	 */
 	public async reload() {
 		this._loaded = false;
-		return this.load();
+		this.reloading = true;
+		try {
+			// load() fires "beforeload" right away
+			return this.load();
+		} finally {
+			this.reloading = false;
+		}
 	}
 
 	clear() {
@@ -248,7 +260,7 @@ export class Store<RecordType extends StoreRecord  = StoreRecord> extends Collec
 	 * @param append
 	 */
 	public load(append = false): Promise<RecordType[]> {
-		this.fire("beforeload",  {append});
+		this.fire("beforeload",  {append, reload: this.reloading});
 		this._loading = this.internalLoad(append)
 			.catch(reason => {
 				console.error(reason)
