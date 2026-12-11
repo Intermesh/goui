@@ -65,7 +65,7 @@ export class PasswordField<EventMap extends PasswordFieldEventMap = PasswordFiel
 					icon: "magic_button",
 					title: t("Generate password"),
 					handler: (btn) => {
-						const password = secrets.password(),
+						const password = secrets.password(this.generatedPasswordLength()),
 							passwordFld = btn.findAncestorByType(TextField)!
 
 						passwordFld.value = password;
@@ -77,6 +77,13 @@ export class PasswordField<EventMap extends PasswordFieldEventMap = PasswordFiel
 			)
 			this.buttons = b;
 		}
+	}
+
+	/**
+	 * Length of a generated password: 16 characters, or the minimum length of the field when that is longer
+	 */
+	public generatedPasswordLength(): number {
+		return Math.max(16, this.minLength ?? 0);
 	}
 }
 

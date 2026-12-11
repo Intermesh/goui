@@ -21,8 +21,13 @@ class Secrets {
 	}
 
 
-	password() {
-		return this.generate(16, Secrets.PASSWORD);
+	/**
+	 * Generate a random password
+	 *
+	 * @param length Number of characters, 16 by default
+	 */
+	password(length = 16) {
+		return this.generate(length, Secrets.PASSWORD);
 	}
 
 	otp() {
