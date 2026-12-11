@@ -149,6 +149,19 @@ describe("QuoteStripper", () => {
 			expectSplit('Thanks, that works for me.<br><br>' + quote, quote);
 		});
 
+		it("Splits plain text converted to HTML by GroupOffice", () => {
+			// StringUtil::textToHtml() output
+			const quote = 'On Mon, 2 Dec 2024, John &lt;j@example.com&gt; wrote:<br />\n&gt; Old text<br />\n&gt; More text';
+			expectSplit('Thanks<br />\n<br />\n' + quote, quote);
+		});
+
+		it("Splits a long plain text thread quickly", () => {
+			const quote = 'John wrote:<br>' + '&gt; Old text<br>'.repeat(5000);
+			const start = Date.now();
+			expectSplit('Thanks<br><br>' + quote, quote);
+			expect(Date.now() - start).to.be.lessThan(500);
+		});
+
 		it("Splits at quoted lines with new lines", () => {
 			const quote = 'On Mon, 2 Dec 2024 at 10:00, John Doe <john@example.com> wrote:\n&gt; Old text\n&gt; More text\n';
 			expectSplit('Thanks, that works for me.\n\n' + quote, quote);

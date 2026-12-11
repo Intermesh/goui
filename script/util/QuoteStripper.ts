@@ -138,7 +138,12 @@ export class QuoteStripper {
 			...this.findByLines()
 		].sort((a, b) => a - b);
 
-		const quoteIndex = candidates.find(index => index > 0 && QuoteStripper.hasContent(this.body.substring(0, index)));
+		let quoteIndex = candidates.find(index => index > 0 && QuoteStripper.hasContent(this.body.substring(0, index)));
+
+		// leave the white space of the source in the body
+		while (quoteIndex !== undefined && quoteIndex < this.body.length - 1 && /\s/.test(this.body[quoteIndex])) {
+			quoteIndex++;
+		}
 
 		if (quoteIndex !== undefined) {
 			this.bodyWithoutQuote = this.body.substring(0, quoteIndex);
@@ -300,8 +305,13 @@ export class QuoteStripper {
 			}
 
 			// > quoted text
-			if (/^>(\s|>|$)/.test(text)) {
+			if (QuoteStripper.isQuotedLine(text)) {
 				indexes.push(this.includeAttribution(lines[i].start));
+
+				// only the first line of the quoted lines can be the start
+				while (i + 1 < c && (lines[i + 1].text === "" || QuoteStripper.isQuotedLine(lines[i + 1].text))) {
+					i++;
+				}
 				continue;
 			}
 
@@ -321,6 +331,10 @@ export class QuoteStripper {
 		}
 
 		return indexes;
+	}
+
+	private static isQuotedLine(text: string) {
+		return /^>(\s|>|$)/.test(text);
 	}
 
 	private isAttribution(i: number) {
