@@ -1,18 +1,17 @@
 {
   "type": "module",
   "devDependencies": {
-    "@types/chai": "latest",
-    "@types/mocha": "latest",
-    "chai": "latest",
-    "concurrently": "^10.0.6",
+    "@types/chai": "^5.2.3",
+    "@types/mocha": "^10.0.10",
+    "chai": "^6.3.0",
+    "concurrently": "^10.1.0",
     "esbuild": "^0.28.2",
-    "fake-indexeddb": "latest",
-    "jsdom": "^29.1.1",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^31.2.0",
     "jsdom-global": "^3.0.2",
     "mocha": "^12.0.3",
-    "sass": "latest",
-    "tsx": "^4.22.4",
-    "typedoc": "latest",
+    "sass": "^1.109.0",
+    "tsx": "^4.23.15",
     "typescript": "5.9.*"
   },
   "scripts": {
