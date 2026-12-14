@@ -12,6 +12,8 @@ import {rowselect, RowSelect, RowSelectConfig, SelectedRow, Table} from "./table
 import {Config} from "./Observable.js";
 import {Window} from "./Window.js";
 import {Sortable} from "./Sortable.js";
+import {SwipeActions, SwipeActionsConfig} from "./SwipeActions.js";
+import type {Menu} from "./menu/Menu.js";
 
 export type RowRenderer = (record: any, row: HTMLElement, list: any, storeIndex: number) => string | Component[] | void;
 export type GroupByRenderer = (groupBy: any, record: any, list: List) => string | Promise<string> | Component | Promise<Component>;
@@ -303,6 +305,36 @@ export class List<StoreType extends Store = Store, EventMapType extends ListEven
 	}
 	get rowSelection() {
 		return this.rowSelect;
+	}
+
+	private _swipeActions?: SwipeActions;
+
+	/**
+	 * Swipe a row to reveal buttons, like delete. See {@link SwipeActions}.
+	 *
+	 * @param config
+	 */
+	set swipeActionsConfig(config: SwipeActionsConfig<storeRecordType<StoreType>>) {
+		if (!this._swipeActions) {
+			this._swipeActions = new SwipeActions(this as never, config);
+		} else {
+			Object.assign(this._swipeActions, config);
+		}
+	}
+
+	/**
+	 * The swipe actions, when {@link swipeActionsConfig} is set
+	 */
+	get swipeActions() {
+		return this._swipeActions;
+	}
+
+	/**
+	 * The menu of each row, like the menu of a {@link menucolumn} in a {@link Table}. A swipe action with menu "row" opens
+	 * it.
+	 */
+	public getRowMenu(): Menu | undefined {
+		return undefined;
 	}
 
 	protected internalRender() {
@@ -817,7 +849,7 @@ export class List<StoreType extends Store = Store, EventMapType extends ListEven
 	}
 }
 
-export type ListConfig<EventMapType extends ListEventMap, StoreType extends Store> = Omit<Config<List<StoreType, EventMapType>, "store" | "renderer">, "rowSelection">
+export type ListConfig<EventMapType extends ListEventMap, StoreType extends Store> = Omit<Config<List<StoreType, EventMapType>, "store" | "renderer">, "rowSelection" | "swipeActions">
 
 /**
  * Shorthand function to create {@link List}

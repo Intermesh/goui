@@ -285,6 +285,13 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 	 */
 	public overflowTooltip = true;
 
+	/**
+	 * The menu of the {@link menucolumn}
+	 */
+	public getRowMenu(): Menu | undefined {
+		return this.columns.find(c => c.rowMenu)?.rowMenu;
+	}
+
 	protected internalRemove() {
 		if (this.columnMenu) {
 			this.columnMenu.remove();
@@ -897,7 +904,12 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 				if(width) {
 					this.el.style.setProperty("--goui-table-visible-width", width + "px");
 					// 1px margin for rounding of fractional widths
-					this.el.classList.toggle("overflow-x", this.el.offsetWidth > width + 1);
+					const overflow = this.el.offsetWidth > width + 1;
+					this.el.classList.toggle("overflow-x", overflow);
+					// a swipe would block scrolling horizontally
+					if(this.swipeActions) {
+						this.swipeActions.disabled = overflow;
+					}
 				}
 			});
 			ro.observe(parent);
@@ -1302,7 +1314,7 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 
 }
 
-export type TableConfig<TableType extends Table = Table> = Omit<Config<TableType, "store" | "columns">, "rowSelection">
+export type TableConfig<TableType extends Table = Table> = Omit<Config<TableType, "store" | "columns">, "rowSelection" | "swipeActions">
 
 /**
  * Shorthand function to create {@link Table}

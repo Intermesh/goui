@@ -1,0 +1,461 @@
+import {expect} from "chai";
+import {describe} from "mocha";
+import {btn, column, comp, list, List, Menu, menu, menucolumn, root, store, SwipeActionsConfig, table} from "../../../script";
+
+let time = 1000;
+
+/**
+ * Dispatch a pointer event with a fixed time stamp, so the swipe velocity doesn't depend on how fast the test runs
+ */
+function pointer(el: Element, type: string, x: number, y = 0, pointerType = "touch") {
+	const ev = new (window as any).PointerEvent(type, {
+		bubbles: true,
+		cancelable: true,
+		clientX: x,
+		clientY: y,
+		pointerId: 1,
+		pointerType,
+		isPrimary: true,
+		button: 0
+	});
+	time += 100;
+	Object.defineProperty(ev, "timeStamp", {value: time});
+	el.dispatchEvent(ev);
+}
+
+/**
+ * A slow swipe from x 200 to the given x
+ */
+function swipe(el: Element, toX: number, pointerType = "touch") {
+	pointer(el, "pointerdown", 200, 0, pointerType);
+	const step = toX < 200 ? -15 : 15;
+	for (let x = 200 + step; step < 0 ? x > toX : x < toX; x += step) {
+		pointer(el, "pointermove", x, 0, pointerType);
+	}
+	pointer(el, "pointermove", toX, 0, pointerType);
+	pointer(el, "pointerup", toX, 0, pointerType);
+}
+
+function click(el: Element) {
+	el.dispatchEvent(new MouseEvent("mousedown", {bubbles: true, cancelable: true, detail: 1}));
+	el.dispatchEvent(new MouseEvent("click", {bubbles: true, cancelable: true, detail: 1}));
+}
+
+function createList(swipeActionsConfig: SwipeActionsConfig, extra: Record<string, any> = {}) {
+	const l = list({
+		store: store(),
+		renderer: r => [comp({cls: "name", text: r.name})],
+		swipeActionsConfig,
+		...extra
+	});
+	root.items.add(l);
+	l.store.loadData([{id: 1, name: "A"}, {id: 2, name: "B"}], false);
+	return l;
+}
+
+function rows(l: List) {
+	return Array.from(l.el.querySelectorAll<HTMLElement>(".data"));
+}
+
+describe("SwipeActions class", () => {
+
+	const deleted: any[] = [];
+	const deleteAction = {
+		icon: "delete" as const,
+		text: "Delete",
+		cls: "danger",
+		handler: (record: any, index: number) => {
+			deleted.push({record, index});
+		}
+	};
+
+	beforeEach(() => {
+		deleted.length = 0;
+	});
+
+	describe("swipe", () => {
+
+		it("Reveals the end buttons when swiping to the left", function () {
+			const l = createList({end: [deleteAction]});
+			const row = rows(l)[1];
+
+			swipe(row.querySelector(".name")!, 100);
+
+			expect(l.swipeActions!.isOpen()).to.equal(true);
+			expect(l.swipeActions!.getOpenRow()).to.equal(row);
+			expect(row.style.transform).to.equal("translateX(-72px)");
+
+			const layer = l.el.querySelector(".swipe-actions-layer.end")!;
+			expect(layer).to.not.equal(null);
+			expect(layer.querySelectorAll(".swipe-action").length).to.equal(1);
+			expect(layer.classList.contains("data")).to.equal(false);
+
+			l.remove();
+		});
+
+		it("Keeps the swipe-actions class when cls is set", function () {
+			const l = createList({end: [deleteAction]}, {cls: "fit"});
+			l.cls = "fit scroll";
+
+			expect(l.el.classList.contains("swipe-actions")).to.equal(true);
+
+			l.remove();
+		});
+
+		it("Reveals the start buttons when swiping to the right", function () {
+			const l = createList({start: [{text: "Archive", handler: () => {}}], end: [deleteAction]});
+
+			swipe(rows(l)[0], 300);
+
+			expect(l.swipeActions!.isOpen()).to.equal(true);
+			expect(l.el.querySelector(".swipe-actions-layer.start")).to.not.equal(null);
+			expect(l.el.querySelector(".swipe-actions-layer.end")).to.equal(null);
+			expect(rows(l)[0].style.transform).to.equal("translateX(72px)");
+
+			l.remove();
+		});
+
+		it("Snaps back after a short swipe", function () {
+			const l = createList({end: [deleteAction]});
+
+			swipe(rows(l)[0], 175);
+
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+			expect(rows(l)[0].style.transform).to.equal("translateX(0px)");
+
+			l.remove();
+		});
+
+		it("Doesn't swipe to a side without buttons", function () {
+			const l = createList({end: [deleteAction]});
+
+			swipe(rows(l)[0], 300);
+
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+			expect(l.el.querySelector(".swipe-actions-layer")).to.equal(null);
+
+			l.remove();
+		});
+
+		it("Leaves vertical movement to the browser", function () {
+			const l = createList({end: [deleteAction]});
+			const row = rows(l)[0];
+
+			pointer(row, "pointerdown", 200, 0);
+			pointer(row, "pointermove", 195, 30);
+			pointer(row, "pointermove", 100, 60);
+			pointer(row, "pointerup", 100, 60);
+
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+			expect(row.style.transform).to.equal("");
+
+			l.remove();
+		});
+
+		it("Ignores the mouse unless enabled", function () {
+			const l = createList({end: [deleteAction]});
+
+			swipe(rows(l)[0], 100, "mouse");
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+
+			l.swipeActionsConfig = {mouse: true};
+			swipe(rows(l)[0], 100, "mouse");
+			expect(l.swipeActions!.isOpen()).to.equal(true);
+
+			l.remove();
+		});
+
+		it("Doesn't swipe when disabled", function () {
+			const l = createList({end: [deleteAction]});
+			l.swipeActions!.open(0);
+
+			l.swipeActions!.disabled = true;
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+			expect(l.el.classList.contains("swipe-actions")).to.equal(false);
+
+			swipe(rows(l)[0], 100);
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+			expect(l.swipeActions!.open(0)).to.equal(false);
+
+			l.swipeActions!.disabled = false;
+			expect(l.el.classList.contains("swipe-actions")).to.equal(true);
+			swipe(rows(l)[0], 100);
+			expect(l.swipeActions!.isOpen()).to.equal(true);
+
+			l.remove();
+		});
+
+		it("Gets the buttons per record from a function", function () {
+			const l = createList({
+				end: (record) => record.name == "A" ? [] : [deleteAction]
+			});
+
+			swipe(rows(l)[0], 100);
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+
+			swipe(rows(l)[1], 100);
+			expect(l.swipeActions!.isOpen()).to.equal(true);
+
+			l.remove();
+		});
+	});
+
+	describe("click", () => {
+
+		it("Doesn't select or click the row after a swipe", function () {
+			let rowClicks = 0;
+			const l = createList({end: [deleteAction]}, {
+				rowSelectionConfig: {multiSelect: false},
+				listeners: {rowclick: () => rowClicks++}
+			});
+			const row = rows(l)[0];
+
+			swipe(row, 100);
+			click(row);
+
+			expect(rowClicks).to.equal(0);
+			expect(l.rowSelection!.getSelected().length).to.equal(0);
+
+			l.remove();
+		});
+
+		it("Closes the open row on a tap without selecting it", function () {
+			let rowClicks = 0;
+			const l = createList({end: [deleteAction]}, {
+				rowSelectionConfig: {multiSelect: false},
+				listeners: {rowclick: () => rowClicks++}
+			});
+			const row = rows(l)[0];
+
+			swipe(row, 100);
+			pointer(row, "pointerdown", 150);
+			pointer(row, "pointerup", 150);
+			click(row);
+
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+			expect(rowClicks).to.equal(0);
+			expect(l.rowSelection!.getSelected().length).to.equal(0);
+
+			l.remove();
+		});
+
+		it("Clicks the row on the next tap after closing it", function () {
+			let rowClicks = 0;
+			const l = createList({end: [deleteAction]}, {listeners: {rowclick: () => rowClicks++}});
+			const row = rows(l)[0];
+
+			swipe(row, 100);
+			pointer(row, "pointerdown", 150);
+			pointer(row, "pointerup", 150);
+			click(row);
+			expect(rowClicks).to.equal(0);
+
+			pointer(row, "pointerdown", 150);
+			pointer(row, "pointerup", 150);
+			click(row);
+			expect(rowClicks).to.equal(1);
+
+			l.remove();
+		});
+
+		it("Closes the open row on a tap on another row", function () {
+			let rowClicks = 0;
+			const l = createList({end: [deleteAction]}, {listeners: {rowclick: () => rowClicks++}});
+
+			swipe(rows(l)[0], 100);
+			pointer(rows(l)[1], "pointerdown", 150);
+			pointer(rows(l)[1], "pointerup", 150);
+			click(rows(l)[1]);
+
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+			expect(rowClicks).to.equal(0);
+
+			l.remove();
+		});
+
+		it("Calls the handler with the record and closes the row", function () {
+			const l = createList({end: [deleteAction]});
+
+			swipe(rows(l)[1], 100);
+			click(l.el.querySelector(".swipe-action")!);
+
+			expect(deleted.length).to.equal(1);
+			expect(deleted[0].record.id).to.equal(2);
+			expect(deleted[0].index).to.equal(1);
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+
+			l.remove();
+		});
+	});
+
+	describe("close", () => {
+
+		it("Closes when the store loads", function () {
+			const l = createList({end: [deleteAction]});
+
+			swipe(rows(l)[0], 100);
+			l.store.loadData([{id: 3, name: "C"}], false);
+
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+			expect(l.el.querySelector(".swipe-actions-layer")).to.equal(null);
+
+			l.remove();
+		});
+
+		it("Closes on escape", function () {
+			const l = createList({end: [deleteAction]});
+
+			swipe(rows(l)[0], 100);
+			document.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape"}));
+
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+
+			l.remove();
+		});
+
+		it("Closes on a tap outside the list", function () {
+			const l = createList({end: [deleteAction]});
+			const outside = comp();
+			root.items.add(outside);
+
+			swipe(rows(l)[0], 100);
+			pointer(outside.el, "pointerdown", 0);
+
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+
+			outside.remove();
+			l.remove();
+		});
+
+		it("Removes the layer without animation", function () {
+			const l = createList({end: [deleteAction]});
+			const row = rows(l)[0];
+
+			l.swipeActions!.open(0);
+			expect(l.swipeActions!.isOpen()).to.equal(true);
+			l.swipeActions!.close(false);
+
+			expect(l.el.querySelector(".swipe-actions-layer")).to.equal(null);
+			expect(row.style.transform).to.equal("");
+			expect(row.classList.contains("swipe-row")).to.equal(false);
+
+			l.remove();
+		});
+	});
+
+	describe("Table", () => {
+
+		it("Puts the layer next to the table, not in it", function () {
+			const container = comp();
+			root.items.add(container);
+			const t = table({
+				store: store(),
+				columns: [column({id: "name"})],
+				swipeActionsConfig: {end: [deleteAction]}
+			});
+			container.items.add(t);
+			t.store.loadData([{id: 1, name: "A"}], false);
+
+			const row = t.el.querySelector<HTMLElement>("tr.data")!;
+			swipe(row.querySelector("td")!, 100);
+
+			expect(t.swipeActions!.isOpen()).to.equal(true);
+			expect(t.el.querySelector(".swipe-actions-layer")).to.equal(null);
+			expect(container.el.querySelector(":scope > .swipe-actions-layer")).to.not.equal(null);
+
+			click(container.el.querySelector(".swipe-action")!);
+			expect(deleted[0].record.id).to.equal(1);
+
+			container.remove();
+		});
+		describe("menu", () => {
+			// jsdom has no ResizeObserver, which a menu uses to stay aligned
+			let original: any;
+			before(() => {
+				original = (window as any).ResizeObserver;
+				(window as any).ResizeObserver = class {observe() {} disconnect() {}};
+			});
+			after(() => {
+				(window as any).ResizeObserver = original;
+			});
+
+			function createTable(rowMenu: Menu) {
+				const container = comp();
+				root.items.add(container);
+				const t = table({
+					store: store(),
+					columns: [column({id: "name"}), menucolumn({menu: rowMenu})],
+					swipeActionsConfig: {end: [{icon: "more_vert", text: "More", menu: "row"}]}
+				});
+				container.items.add(t);
+				t.store.loadData([{id: 1, name: "A"}, {id: 2, name: "B"}], false);
+				return {container, t, row: t.el.querySelectorAll<HTMLElement>("tr.data")[1]};
+			}
+
+			it("Opens the row menu for the row and keeps the row open until the menu closes", async function () {
+				const clicked: number[] = [];
+				const rowMenu = menu({}, btn({cls: "edit", text: "Edit", handler: () => clicked.push(rowMenu.dataSet.rowIndex)}));
+				const {container, t, row} = createTable(rowMenu);
+
+				expect(t.getRowMenu()).to.equal(rowMenu);
+
+				swipe(row.querySelector("td")!, 100);
+				click(container.el.querySelector(".swipe-action")!);
+
+				expect(rowMenu.hidden).to.equal(false);
+				expect(rowMenu.dataSet.rowIndex).to.equal(1);
+				expect(rowMenu.dataSet.table).to.equal(t);
+
+				// a tap in the menu is outside the row
+				pointer(rowMenu.el, "pointerdown", 0);
+				expect(t.swipeActions!.isOpen()).to.equal(true);
+
+				// like a tap: the menu closes on mouse up, after the handler
+				const item = rowMenu.el.querySelector<HTMLElement>(".edit")!;
+				item.dispatchEvent(new MouseEvent("mouseup", {bubbles: true}));
+				item.click();
+				expect(clicked).to.deep.equal([1]);
+				await new Promise(resolve => setTimeout(resolve));
+				expect(rowMenu.hidden).to.equal(true);
+				expect(t.swipeActions!.isOpen()).to.equal(false);
+
+				container.remove();
+				rowMenu.remove();
+			});
+
+			it("Closes the menu when the row closes", function () {
+				const rowMenu = menu({}, btn({text: "Edit"}));
+				const {container, t, row} = createTable(rowMenu);
+
+				swipe(row.querySelector("td")!, 100);
+				click(container.el.querySelector(".swipe-action")!);
+				expect(rowMenu.hidden).to.equal(false);
+
+				t.swipeActions!.close(false);
+				expect(rowMenu.hidden).to.equal(true);
+
+				// the menu can open again
+				swipe(row.querySelector("td")!, 100);
+				click(container.el.querySelector(".swipe-action")!);
+				expect(rowMenu.hidden).to.equal(false);
+				expect(t.swipeActions!.isOpen()).to.equal(true);
+
+				container.remove();
+				rowMenu.remove();
+			});
+
+			it("Closes the row when the list has no row menu", function () {
+				const warn = console.warn;
+				console.warn = () => {};
+				const l = createList({end: [{icon: "more_vert", text: "More", menu: "row"}]});
+
+				swipe(rows(l)[0], 100);
+				click(l.el.querySelector(".swipe-action")!);
+				expect(l.swipeActions!.isOpen()).to.equal(false);
+
+				console.warn = warn;
+				l.remove();
+			});
+		});
+	});
+});

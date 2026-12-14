@@ -21,6 +21,7 @@ export * from './ToolTip.js';
 export * from './Window.js';
 export * from './tree/index.js';
 export * from './Sortable.js';
+export * from './SwipeActions.js';
 export * from './OverlayToolbarButton.js';
 export * from './CollapseButton.js'
 export * from './Panel.js'

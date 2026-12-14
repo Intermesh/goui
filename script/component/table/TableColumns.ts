@@ -190,6 +190,11 @@ export class TableColumn<EventMap extends TableColumnEventMap = TableColumnEvent
 	 * HTML encode the value
 	 */
 	public htmlEncode: boolean = true
+
+	/**
+	 * The menu of each row, set by {@link menucolumn}. See {@link Table.getRowMenu}.
+	 */
+	public rowMenu?: Menu
 }
 
 export type TableColumnConfig<T extends TableColumn = TableColumn> = Omit<Config<T>, "headerAl" | "autoWidth"> & {
@@ -513,6 +518,7 @@ export const menucolumn = (config:Config<TableColumn> & {menu: Menu}) => {
 	return column({
 		cls: "menu-column",
 		sticky: true,
+		rowMenu: config.menu,
 		width: 32,
 		minWidth: 32,
 		id: "btn",

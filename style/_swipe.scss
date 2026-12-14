@@ -1,0 +1,85 @@
+@use "config";
+@use "util";
+
+// Swipe a row to reveal buttons, see SwipeActions.ts
+.swipe-actions {
+	// the browser scrolls vertically, the list handles horizontal movement
+	touch-action: pan-y pinch-zoom;
+
+	&.swiping {
+		user-select: none;
+	}
+}
+
+// The row that moves aside. It needs a background so it covers the buttons. Set --swipe-row-bg on the list for a list
+// on another background.
+.swipe-row {
+	background-color: var(--swipe-row-bg, #{config.$surfaceLowest});
+	// above the layer, which comes first in the DOM; below a sticky header with z-index 2
+	position: relative;
+	z-index: 1;
+
+	&.selected {
+		background-image: linear-gradient(config.$colorSelectedRow, config.$colorSelectedRow);
+	}
+
+	&.swipe-animate {
+		transition: transform .2s ease-out;
+	}
+}
+
+// Layer behind the row with the buttons. SwipeActions sets its position and size.
+.swipe-actions-layer {
+	position: absolute;
+	// A positioned list, like .goui-table, comes after the layer and would get the taps on the buttons
+	z-index: 1;
+	display: flex;
+	align-items: stretch;
+	background-color: config.$surfaceHigh;
+	overflow: hidden;
+	container-type: size;
+
+	&.start {
+		justify-content: flex-start;
+	}
+
+	&.end {
+		justify-content: flex-end;
+	}
+
+	// ordinary buttons, like in a toolbar
+	.swipe-actions-bar {
+		display: flex;
+		align-items: center;
+		gap: util.dp(4);
+		padding: 0 util.dp(8);
+	}
+
+	// a destructive action, like delete. Like "primary", it colors the text.
+	.goui-button.swipe-action.danger {
+		color: config.$colorError;
+	}
+
+	// the text under the icon, like the actions of a mobile app
+	.goui-button.swipe-action.with-text {
+		flex-direction: column;
+		gap: util.dp(2);
+		padding: util.dp(6) util.dp(12);
+
+		i.icon {
+			margin-right: 0;
+		}
+
+		.text {
+			font-size: util.sp(12);
+			line-height: util.dp(16);
+		}
+	}
+
+	// a low row, like in a table, only fits the icon. The text is the tooltip.
+	@container (max-height: #{util.dp(56)}) {
+		.goui-button.swipe-action.with-icon .text {
+			display: none;
+		}
+	}
+}
