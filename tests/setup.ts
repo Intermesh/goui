@@ -1,7 +1,7 @@
 /**
  * Browser globals that jsdom has but jsdom-global doesn't expose
  */
-for (const name of ["Option"]) {
+for (const name of ["Option", "Window"]) {
 	(globalThis as any)[name] ??= (window as any)[name];
 }
 
@@ -19,3 +19,12 @@ if (!("localStorage" in globalThis)) {
 		clear: () => { items.clear(); }
 	} satisfies Storage;
 }
+
+/**
+ * jsdom has no layout, so a ResizeObserver that never reports a change
+ */
+(globalThis as any).ResizeObserver ??= class {
+	observe() {}
+	unobserve() {}
+	disconnect() {}
+};

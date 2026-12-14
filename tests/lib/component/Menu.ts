@@ -72,4 +72,45 @@ describe("Menu class", () => {
 			m.remove();
 		});
 	});
+
+	describe("Sub menus", () => {
+
+		const press = (el: HTMLElement) => {
+			// the mouse events a mobile browser makes for a tap, after the touch events
+			["mouseenter", "mousedown", "mouseup", "click"].forEach(type => {
+				el.dispatchEvent(new MouseEvent(type, {bubbles: type != "mouseenter", button: 0, detail: 1}));
+			});
+			return new Promise(resolve => setTimeout(resolve, 10));
+		}
+
+		it("Keeps the menu open when a tap opens a sub menu", async function () {
+			const item = btn({text: "Item"}),
+				sub = menu({}, item),
+				subBtn = btn({text: "More", menu: sub}),
+				m = menu({removeOnClose: false, isDropdown: true}, subBtn);
+
+			m.show();
+			await press(subBtn.el);
+
+			expect(m.hidden).to.equal(false);
+			expect(sub.hidden).to.equal(false);
+
+			m.remove();
+		});
+
+		it("Closes the menu when a button in the sub menu is tapped", async function () {
+			const item = btn({text: "Item"}),
+				sub = menu({}, item),
+				subBtn = btn({text: "More", menu: sub}),
+				m = menu({removeOnClose: false, isDropdown: true}, subBtn);
+
+			m.show();
+			await press(subBtn.el);
+			await press(item.el);
+
+			expect(m.hidden).to.equal(true);
+
+			m.remove();
+		});
+	});
 });

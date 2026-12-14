@@ -194,6 +194,11 @@ export class Menu<EventMap extends MenuEventMap = MenuEventMap> extends Abstract
 					return;
 				}
 
+				// A button with a sub menu opens it. On touch screens a tap makes a mouseup too.
+				if(btn.classList.contains("has-menu")) {
+					return;
+				}
+
 				// settimeout allows click handlers to run before closing.
 				setTimeout(() => {
 					this.close();
