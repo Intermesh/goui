@@ -200,6 +200,30 @@ describe("Table class", () => {
 			return t;
 		}
 
+		it("Gives the cell at the start the compact width of its column", function () {
+			const {restore} = fakeMatchMedia(true);
+			const t = table({
+				store: store(),
+				columns: [
+					column({id: "avatar", header: "Avatar", width: 200, compactPosition: "start", compactWidth: 64}),
+					column({id: "name", header: "Name"}),
+					column({id: "more", header: "More", width: 32, compactPosition: "end"})
+				],
+				compact: {lines: ["name"]}
+			});
+			root.items.add(t);
+			t.store.loadData([{avatar: "A", name: "Alpha"}], false);
+
+			const sides = t.el.querySelectorAll<HTMLElement>("tr.data td.compact-side");
+			expect(sides.length).to.equal(2);
+			expect(sides[0].style.width).to.equal("6.4rem");
+			// without a compact width the stylesheet sets it, not the width of the column
+			expect(sides[1].style.width).to.equal("");
+
+			t.remove();
+			restore();
+		});
+
 		it("Renders the lines with the column renderers on a small screen", function () {
 			const {restore} = fakeMatchMedia(true);
 			const t = createTable({lines: [["name", "modifiedAt"], "email"]});

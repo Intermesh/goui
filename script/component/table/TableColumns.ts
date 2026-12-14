@@ -215,6 +215,12 @@ export class TableColumn<EventMap extends TableColumnEventMap = TableColumnEvent
 	public compactPosition?: "start" | "end"
 
 	/**
+	 * The width in dp of the cell of {@link compactPosition} in compact rows, which have no headers to size it. Defaults
+	 * to 48, which fits a checkbox or a button. {@link width} is the width in the table, which is often wider.
+	 */
+	public compactWidth?: number
+
+	/**
 	 * The menu of each row, set by {@link menucolumn}. See {@link Table.getRowMenu}.
 	 */
 	public rowMenu?: Menu
