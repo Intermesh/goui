@@ -331,6 +331,7 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 	private setCompactActive(active: boolean) {
 		this.compactActive = active;
 		this.el.classList.toggle("compact-rows", active);
+		this.updateColumnButtons();
 	}
 
 	private initCompact() {
@@ -732,28 +733,60 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 	private columnMenu: Menu | undefined;
 
 	/**
+	 * The buttons of {@link initVisibleColumnButton} with their own icon and text, for when the rows aren't compact
+	 */
+	private columnButtons: {button: Button, icon: Button["icon"], text: string}[] = [];
+
+	/**
 	 * Generates and returns a button component with a menu for toggling the visibility of columns.
 	 * The button contains an icon and a nested menu for column-related actions.
+	 *
+	 * In compact rows, which have no columns, it's a sort button instead. See {@link getVisibleColumnMenu}.
 	 *
 	 * @return A button component with an associated menu for column visibility options.
 	 */
 	public getVisibleColumnButton(cfg?:Config<Button>) {
+		return this.initVisibleColumnButton(btn({
+			icon: "view_column",
+			text: t("View columns"),
+			...cfg
+		}));
+	}
 
-			return btn({
-				menu: this.getVisibleColumnMenu(),
-				icon: "view_column",
-				text: t("View columns"),
-				...cfg
-			})
+	/**
+	 * Gives a button the menu of {@link getVisibleColumnMenu}, and makes it a sort button with a sort icon and "Sort" as
+	 * text in compact rows. A button without text keeps it without. Use it for a button that exists before the table,
+	 * otherwise use {@link getVisibleColumnButton}.
+	 *
+	 * @param button
+	 */
+	public initVisibleColumnButton(button: Button) {
+		button.menu = this.getVisibleColumnMenu();
+		// kept on the button, for when a new table gets it while it's a sort button
+		button.dataSet.visibleColumnButton ??= {icon: button.icon, text: button.text};
+		this.columnButtons.push({button, ...button.dataSet.visibleColumnButton});
+		this.updateColumnButtons();
+		return button;
+	}
 
+	private updateColumnButtons() {
+		for (const {button, icon, text} of this.columnButtons) {
+			button.icon = this.compactActive ? "sort" : icon;
+			if (text) {
+				button.text = this.compactActive ? t("Sort") : text;
+			} else {
+				button.title = this.compactActive ? t("Sort") : t("View columns");
+			}
+		}
 	}
 
 	/**
 	 * Retrieves the column menu containing options to toggle the visibility of columns.
-	 * If the menu does not already exist, it is created and populated with checkboxes
-	 * representing the hidable columns of the data grid. Each checkbox allows the user
 	 * to show or hide the corresponding column by modifying its `hidden` property,
 	 * saving the state, and triggering a rerender.
+	 *
+	 * In compact rows, which have no columns, it has the sortable columns instead: one sorts by it, again reverses the
+	 * order. The items are made each time the menu opens.
 	 *
 	 * @return The column menu with toggle options for visible columns.
 	 */
@@ -765,35 +798,67 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 			this.columnMenu = menu({
 				isDropdown: true,
 				removeOnClose: false,
-				isolateFormFields: true
-			});
-
-			const sortedKeys = Object.keys(this._columns).sort((a, b) =>
-				(this._columns[a].header ?? "").localeCompare(this._columns[b].header ?? "")
-			);
-
-			for (let id of sortedKeys) {
-				const c = this._columns[id];
-
-				if (c.header && c.hidable) {
-					this.columnMenu!.items.add(
-						checkbox({
-							label: c.header,
-							value: !c.hidden,
-							listeners: {
-								change: ({target}) => {
-									c.hidden = !target.value;
-									this.saveState();
-									this.rerender();
-								}
-							}
-						})
-					);
+				isolateFormFields: true,
+				listeners: {
+					beforeshow: ({target}) => {
+						target.items.clear();
+						if (this.compactActive) {
+							this.addSortItems(target);
+						} else {
+							this.addColumnItems(target);
+						}
+					}
 				}
-			}
+			});
 		}
 
 		return this.columnMenu;
+	}
+
+	private addColumnItems(m: Menu) {
+		const sortedKeys = Object.keys(this._columns).sort((a, b) =>
+			(this._columns[a].header ?? "").localeCompare(this._columns[b].header ?? "")
+		);
+
+		for (let id of sortedKeys) {
+			const c = this._columns[id];
+
+			if (c.header && c.hidable) {
+				m.items.add(
+					checkbox({
+						label: c.header,
+						value: !c.hidden,
+						listeners: {
+							change: ({target}) => {
+								c.hidden = !target.value;
+								this.saveState();
+								this.rerender();
+							}
+						}
+					})
+				);
+			}
+		}
+	}
+
+	private addSortItems(m: Menu) {
+		const s = this.store.sort, current = s[Math.max(0, s.length - 1)];
+
+		for (const c of this.columns) {
+			if (!c.sortable || !c.property || !c.header) {
+				continue;
+			}
+			const sorted = current && current.property == c.id,
+				ascending = !current || current.isAscending || current.isAscending === undefined;
+
+			m.items.add(btn({
+				// the arrow shows the order of the current column, the others keep their text aligned
+				icon: sorted ? (ascending ? "arrow_upward" : "arrow_downward") : "",
+				text: c.header,
+				cls: sorted ? "pressed" : "",
+				handler: () => this.sort(c.id)
+			}));
+		}
 	}
 
 	private createColumnSplitter(h: TableColumn, header: HTMLTableCellElement, colIndex: number) {
@@ -1088,7 +1153,7 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 
 			if (h.sortable && h.property) {
 				header.addEventListener("click", () => {
-					this.onSort(h.id, header);
+					this.sort(h.id);
 				});
 				const sort = this.store.sort;
 				if (sort.length) {
@@ -1275,38 +1340,46 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 		return this.headerSortable;
 	}
 
-	private onSort(dataIndex: string, header: HTMLTableCellElement) {
-		this.fire("sort", {property: dataIndex});
+	/**
+	 * Sort by a column, like a click on its header: reverses the order when the table is sorted by it already. With more
+	 * sorts, like when grouping, it changes the last one. The table reloads the store and saves its state.
+	 *
+	 * @param columnId The id of the column
+	 * @param isAscending The order. Leave out to keep it, or to reverse it when the table is sorted by this column.
+	 */
+	public sort(columnId: string, isAscending?: boolean) {
+		this.fire("sort", {property: columnId});
 
 		const s = this.store.sort;
 
 		let sortIndex = Math.max(0, s.length - 1); // when multiple sorts are given we edit the last. Useful when groupBy is used.
 
 		if (s[sortIndex]) {
-			if (s[sortIndex].property == dataIndex) {
-				s[sortIndex].isAscending = !s[sortIndex].isAscending;
+			if (s[sortIndex].property == columnId) {
+				s[sortIndex].isAscending = isAscending ?? !s[sortIndex].isAscending;
 			} else {
-				s[sortIndex].property = dataIndex;
+				s[sortIndex].property = columnId;
+				if (isAscending !== undefined) {
+					s[sortIndex].isAscending = isAscending;
+				}
 			}
 		} else {
 			s[sortIndex] = {
-				isAscending: true,
-				property: dataIndex
+				isAscending: isAscending ?? true,
+				property: columnId
 			}
 		}
 
-		this.headersRow!.childNodes.forEach((node) => {
-			let th = (<HTMLTableCellElement>node);
-			if (th == header) {
-				th.classList.add("sorted");
-				th.classList.remove(s[sortIndex].isAscending ? "desc" : "asc");
-				th.classList.add(s[sortIndex].isAscending ? "asc" : "desc");
-			} else {
-				th.classList.remove("sorted");
-				th.classList.remove("asc");
-				th.classList.remove("desc");
+		for (const c of this.columns) {
+			const th = c.headerEl;
+			if (!th || th.tagName != "TH") {
+				continue;
 			}
-		})
+			const sorted = c.id == columnId;
+			th.classList.toggle("sorted", sorted);
+			th.classList.toggle("asc", sorted && s[sortIndex].isAscending !== false);
+			th.classList.toggle("desc", sorted && s[sortIndex].isAscending === false);
+		}
 
 		this.store.reload().catch((reason) => {
 			Notifier.error(reason);

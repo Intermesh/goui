@@ -80,6 +80,106 @@ describe("Table class", () => {
 		});
 	});
 
+	describe("sort", () => {
+
+		function createTable() {
+			const t = table({
+				store: store({sort: [{property: "name", isAscending: true}]}),
+				columns: [
+					column({id: "name", header: "Name", sortable: true}),
+					column({id: "email", header: "E-mail", sortable: true}),
+					column({id: "phone", header: "Phone"})
+				]
+			});
+			root.items.add(t);
+			t.store.loadData([{name: "A", email: "a@example.com", phone: "1"}], false);
+			return t;
+		}
+
+		it("Sorts by a column and reverses the order when sorted by it already", function () {
+			const t = createTable();
+			const th = (id: string) => t.findColumnById(id)!.headerEl as HTMLElement;
+
+			t.sort("email");
+			expect(t.store.sort).to.deep.equal([{property: "email", isAscending: true}]);
+			expect(th("email").classList.contains("sorted")).to.equal(true);
+			expect(th("email").classList.contains("asc")).to.equal(true);
+			expect(th("name").classList.contains("sorted")).to.equal(false);
+
+			t.sort("email");
+			expect(t.store.sort[0].isAscending).to.equal(false);
+			expect(th("email").classList.contains("desc")).to.equal(true);
+
+			t.sort("name", true);
+			expect(t.store.sort).to.deep.equal([{property: "name", isAscending: true}]);
+
+			// a click on the header does the same
+			th("email").click();
+			expect(t.store.sort[0].property).to.equal("email");
+
+			t.remove();
+		});
+
+		it("Makes the columns button a sort button in compact rows", function () {
+			const {mql, restore} = fakeMatchMedia(false);
+			// jsdom has no ResizeObserver, which a menu uses to stay aligned
+			const resizeObserver = (window as any).ResizeObserver;
+			(window as any).ResizeObserver = class {observe() {} disconnect() {}};
+			const t = createTable();
+			const button = t.getVisibleColumnButton();
+			const iconOnly = t.initVisibleColumnButton(btn({icon: "view_column"}));
+
+			const items = () => {
+				t.getVisibleColumnMenu().hide();
+				t.getVisibleColumnMenu().show();
+				return [...t.getVisibleColumnMenu().items];
+			};
+
+			expect(button.icon).to.equal("view_column");
+			expect(button.text).to.equal("View columns");
+			// the checkboxes of the columns
+			expect(items().length).to.equal(3);
+
+			mql.set(true);
+			expect(button.icon).to.equal("sort");
+			expect(button.text).to.equal("Sort");
+			expect(iconOnly.icon).to.equal("sort");
+			expect(iconOnly.text).to.equal("");
+			expect(iconOnly.title).to.equal("Sort");
+
+			// the sortable columns, the current one pressed with the order
+			let sortItems = items() as any[];
+			expect(sortItems.map(b => b.text)).to.deep.equal(["Name", "E-mail"]);
+			expect(sortItems[0].icon).to.equal("arrow_upward");
+			expect(sortItems[0].el.classList.contains("pressed")).to.equal(true);
+			expect(sortItems[1].icon).to.equal("");
+
+			sortItems[1].el.click();
+			expect(t.store.sort[0].property).to.equal("email");
+			sortItems = items() as any[];
+			expect(sortItems[1].icon).to.equal("arrow_upward");
+
+			mql.set(false);
+			expect(button.icon).to.equal("view_column");
+			expect(button.text).to.equal("View columns");
+			expect(iconOnly.title).to.equal("View columns");
+
+			// a new table that gets the button while it's a sort button, like in reports
+			mql.set(true);
+			const t2 = createTable();
+			t2.initVisibleColumnButton(button);
+			mql.set(false);
+			expect(button.text).to.equal("View columns");
+			t2.getVisibleColumnMenu().remove();
+			t2.remove();
+
+			t.getVisibleColumnMenu().remove();
+			t.remove();
+			(window as any).ResizeObserver = resizeObserver;
+			restore();
+		});
+	});
+
 	describe("compact", () => {
 
 		const records = [{name: "Alpha", email: "a@example.com", modifiedAt: null}, {name: "Beta", email: "b@example.com", modifiedAt: null}];
