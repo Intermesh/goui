@@ -327,6 +327,60 @@ describe("SwipeActions class", () => {
 			l.remove();
 		});
 
+		it("Doesn't click next to the list with the tap that closes the row", function () {
+			const l = createList({end: [deleteAction]});
+			let clicks = 0;
+			const outside = comp();
+			outside.el.addEventListener("click", () => clicks++);
+			root.items.add(outside);
+
+			swipe(rows(l)[0], 100);
+			pointer(outside.el, "pointerdown", 0);
+			click(outside.el);
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+			expect(clicks).to.equal(0);
+
+			// the next tap clicks
+			pointer(outside.el, "pointerdown", 0);
+			click(outside.el);
+			expect(clicks).to.equal(1);
+
+			outside.remove();
+			l.remove();
+		});
+
+		it("Doesn't click in the list next to the rows with the tap that closes the row", function () {
+			const l = createList({end: [deleteAction]});
+			let clicks = 0;
+			l.el.addEventListener("click", () => clicks++);
+
+			swipe(rows(l)[0], 100);
+			// below the last row
+			pointer(l.el, "pointerdown", 0);
+			click(l.el);
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+			expect(clicks).to.equal(0);
+
+			l.remove();
+		});
+
+		it("Lets a mouse click next to the list click", function () {
+			const l = createList({end: [deleteAction]});
+			let clicks = 0;
+			const outside = comp();
+			outside.el.addEventListener("click", () => clicks++);
+			root.items.add(outside);
+
+			swipe(rows(l)[0], 100);
+			pointer(outside.el, "pointerdown", 0, 0, "mouse");
+			click(outside.el);
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+			expect(clicks).to.equal(1);
+
+			outside.remove();
+			l.remove();
+		});
+
 		it("Removes the layer without animation", function () {
 			const l = createList({end: [deleteAction]});
 			const row = rows(l)[0];

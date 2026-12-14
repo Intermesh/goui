@@ -146,7 +146,6 @@ export class SwipeActions {
 
 	private gesture?: Gesture;
 	private revealed?: Revealed;
-	private suppressClickUntil = 0;
 	private closeTimeout?: ReturnType<typeof setTimeout>;
 
 	public start?: SwipeActionList;
@@ -162,6 +161,10 @@ export class SwipeActions {
 		const target = ev.target as Node;
 		if(this.revealed && !this.openMenu && !this.revealed.layer.contains(target) && !this.list.el.contains(target)) {
 			this.close();
+			// a tap next to the open row only closes it, like on a phone. A mouse click still clicks.
+			if(ev.pointerType != "mouse") {
+				this.suppressClick();
+			}
 		}
 	}
 
@@ -193,17 +196,6 @@ export class SwipeActions {
 		el.addEventListener("pointerup", ev => this.onPointerUp(ev));
 		el.addEventListener("pointercancel", ev => this.onPointerCancel(ev));
 
-		// A swipe or a tap that closes a row must not also select or open the row. Capture runs before the listeners of
-		// the list and the row components.
-		for(const type of ["mousedown", "click", "dblclick", "contextmenu"]) {
-			el.addEventListener(type, ev => {
-				if(performance.now() < this.suppressClickUntil && !this.revealed?.layer.contains(ev.target as Node)) {
-					ev.stopImmediatePropagation();
-					ev.preventDefault();
-				}
-			}, {capture: true});
-		}
-
 		list.store.on("beforeload", this.onStoreChange);
 		list.store.on("add", this.onStoreChange);
 		list.store.on("remove", this.onStoreChange);
@@ -211,6 +203,7 @@ export class SwipeActions {
 
 		list.on("remove", () => {
 			this.close(false);
+			this.stopSuppressClick();
 			list.store.un("beforeload", this.onStoreChange);
 			list.store.un("add", this.onStoreChange);
 			list.store.un("remove", this.onStoreChange);
@@ -514,16 +507,38 @@ export class SwipeActions {
 	}
 
 	/**
-	 * Blocks the mouse events the browser makes after the touch ends, until the next pointerdown
+	 * Blocks the mouse events the browser makes after the touch ends, until the next pointerdown and at most a second. A
+	 * swipe, or a tap that closes a row, must not also select or open the row or click what is under the tap. The listeners
+	 * are on the document, so they also block a click next to the list, and capture, so they run before the listeners
+	 * of the list and the row components. The buttons of an open row still work.
 	 */
 	private suppressClick() {
-		this.suppressClickUntil = performance.now() + 1000;
+		this.stopSuppressClick();
+
+		const types = ["mousedown", "click", "dblclick", "contextmenu"];
+		const block = (ev: Event) => {
+			if(!this.revealed?.layer.contains(ev.target as Node)) {
+				ev.stopImmediatePropagation();
+				ev.preventDefault();
+			}
+		};
+		const stop = () => {
+			clearTimeout(timeout);
+			types.forEach(type => document.removeEventListener(type, block, {capture: true}));
+			// the clicks of the previous gesture came already, don't block the clicks of a new tap
+			document.removeEventListener("pointerdown", stop, {capture: true});
+			this.stopSuppressClick = () => {};
+		};
+
+		types.forEach(type => document.addEventListener(type, block, {capture: true}));
+		document.addEventListener("pointerdown", stop, {capture: true});
+		const timeout = setTimeout(stop, 1000);
+		this.stopSuppressClick = stop;
 	}
 
-	private onPointerDown(ev: PointerEvent) {
-		// the clicks of the previous gesture came already, don't block the clicks of a new tap
-		this.suppressClickUntil = 0;
+	private stopSuppressClick = () => {};
 
+	private onPointerDown(ev: PointerEvent) {
 		if(this._disabled || !ev.isPrimary || ev.button > 0 || (ev.pointerType == "mouse" && !this.mouse)) {
 			return;
 		}
@@ -536,7 +551,11 @@ export class SwipeActions {
 
 		const row = target.closest<HTMLElement>(".data");
 		if(!row || !this.list.el.contains(row)) {
-			this.close();
+			// a tap in the list next to the rows, like below the last one, only closes the open row
+			if(this.revealed) {
+				this.close();
+				this.suppressClick();
+			}
 			return;
 		}
 
