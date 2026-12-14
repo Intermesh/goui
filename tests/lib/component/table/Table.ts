@@ -318,6 +318,32 @@ describe("Table class", () => {
 			restore();
 		});
 
+		it("Gives the column classes and the element of the value in a line to the renderer", function () {
+			const {restore} = fakeMatchMedia(true);
+			const elements: HTMLElement[] = [];
+			const t = table({
+				store: store(),
+				columns: [
+					column({id: "name", header: "Name", cls: "bold red", renderer: (v, record, td) => {
+						elements.push(td);
+						return v;
+					}})
+				]
+			});
+			root.items.add(t);
+			t.store.loadData(records, false);
+
+			const value = t.el.querySelector<HTMLElement>("tr.data .compact-value")!;
+			expect(value.classList.contains("bold")).to.equal(true);
+			expect(value.classList.contains("red")).to.equal(true);
+			expect(elements[0]).to.equal(value);
+			// the row, like for a renderer that colors it
+			expect(elements[0].closest("tr")).to.equal(t.el.querySelector("tr.data"));
+
+			t.remove();
+			restore();
+		});
+
 		it("Keeps a sticky column at the end in its own cell", function () {
 			const {restore} = fakeMatchMedia(true);
 			const t = table({

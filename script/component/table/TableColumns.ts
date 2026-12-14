@@ -26,7 +26,14 @@ import {t} from "../../Translate.js";
  *
  * You can also return a component  like a {@link Button} or {@link Toolbar}. On a toolbar the CSS class "compact" is recommended.
  */
-export type TableColumnRenderer = (columnValue: any, record: any, td: HTMLTableCellElement, table: Table, storeIndex: number, column: TableColumn) => string | Component | undefined | Promise<string|Component|undefined>;
+export type TableColumnRenderer = {
+	/**
+	 * @param td The cell, or in compact rows the element of the value in a line (see {@link Table.compact} and
+	 * {@link Table.isCompact}). Use `td.closest("tr")` for the row.
+	 */
+	// a method, so a renderer that declares td as HTMLTableCellElement is still assignable
+	bivariant(columnValue: any, record: any, td: HTMLElement, table: Table, storeIndex: number, column: TableColumn): string | Component | undefined | Promise<string|Component|undefined>
+}["bivariant"];
 export type HeaderRenderer = (col: TableColumn, headerEl: HTMLTableCellElement, table: Table) => string | Component;
 export type FooterRenderer = (columnValue: any, record: any, td: HTMLTableCellElement, table: Table, column: TableColumn) => string | Component | undefined | Promise<string|Component|undefined>;
 
@@ -53,9 +60,9 @@ export interface TableColumnEventMap extends ObservableEventMap {
 		storeIndex:number,
 
 		/**
-		 * The table's td element
+		 * The table's td element, or in compact rows the element of the value in a line
 		 */
-		td: HTMLTableCellElement
+		td: HTMLElement
 	}
 }
 
@@ -96,7 +103,8 @@ export class TableColumn<EventMap extends TableColumnEventMap = TableColumnEvent
 	public header?: string;
 
 	/**
-	 * Renderer function for the display
+	 * Renderer function for the display. In compact rows it renders the value in a line, in an element that isn't a table
+	 * cell, see {@link TableColumnRenderer}.
 	 */
 	public renderer?: TableColumnRenderer
 
@@ -151,7 +159,8 @@ export class TableColumn<EventMap extends TableColumnEventMap = TableColumnEvent
 	public initialAutoWidth = false;
 
 	/**
-	 * Text alignment
+	 * Text alignment. Not in compact rows: the first value of a line takes the free space and the others are aligned at
+	 * the end.
 	 */
 	public align: align = "left"
 
@@ -172,7 +181,7 @@ export class TableColumn<EventMap extends TableColumnEventMap = TableColumnEvent
 	public headerEl?: HTMLTableCellElement|HTMLTableColElement;
 
 	/**
-	 * Add CSS classes
+	 * Add CSS classes to the cells, and in compact rows to the element of the value in a line
 	 */
 	public cls?: string
 

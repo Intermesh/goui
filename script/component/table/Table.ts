@@ -231,9 +231,9 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 
 		} else {
 			if(c.renderer) {
-				r = c.renderer(value, record, td as HTMLTableCellElement, this, storeIndex, c);
+				r = c.renderer(value, record, td, this, storeIndex, c);
 				if(storeIndex !== -1) {
-					c.fire("render", {result: r, record, storeIndex, td: td as HTMLTableCellElement});
+					c.fire("render", {result: r, record, storeIndex, td});
 				}
 				rendered = true;
 			}
@@ -419,7 +419,7 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 				c.parent = this;
 				const sideTd = E("td").cls("compact-side");
 				if (c.cls) {
-					sideTd.classList.add(...c.cls.split(" "));
+					sideTd.classList.add(...c.cls.split(" ").filter(Boolean));
 				}
 				row.append(sideTd);
 				this.renderCell(c, record, sideTd, storeIndex);
@@ -458,6 +458,9 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 				}
 				c.parent = this;
 				const valueEl = E("span").cls("compact-value");
+				if(c.cls) {
+					valueEl.classList.add(...c.cls.split(" ").filter(Boolean));
+				}
 				lineEl.append(valueEl);
 				this.renderCell(c, record, valueEl, storeIndex);
 			}
