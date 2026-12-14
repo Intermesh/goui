@@ -186,6 +186,13 @@ export class TableColumn<EventMap extends TableColumnEventMap = TableColumnEvent
 	public cls?: string
 
 	/**
+	 * The classes of {@link cls} for classList.add(). Extra spaces don't make empty names, which classList refuses.
+	 */
+	public getClasses(): string[] {
+		return this.cls ? this.cls.split(/\s+/).filter(Boolean) : [];
+	}
+
+	/**
 	 * Makes the column stick when scrolling horizontally
 	 *
 	 * All the consecutive sticky columns from the beginning stick to the left side. Others will stick to the right side.

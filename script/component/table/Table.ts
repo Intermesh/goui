@@ -172,7 +172,7 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 				}
 
 				if (c.cls) {
-					td.classList.add(...c.cls.split(" "));
+					td.classList.add(...c.getClasses());
 				}
 
 				if (this.isSticky(c, index, frozenIndex)) {
@@ -419,7 +419,7 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 				c.parent = this;
 				const sideTd = E("td").cls("compact-side");
 				if (c.cls) {
-					sideTd.classList.add(...c.cls.split(" ").filter(Boolean));
+					sideTd.classList.add(...c.getClasses());
 				}
 				row.append(sideTd);
 				this.renderCell(c, record, sideTd, storeIndex);
@@ -459,7 +459,7 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 				c.parent = this;
 				const valueEl = E("span").cls("compact-value");
 				if(c.cls) {
-					valueEl.classList.add(...c.cls.split(" ").filter(Boolean));
+					valueEl.classList.add(...c.getClasses());
 				}
 				lineEl.append(valueEl);
 				this.renderCell(c, record, valueEl, storeIndex);
@@ -878,7 +878,7 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 			}
 
 			if (h.cls) {
-				col.classList.add(...h.cls.split(" "));
+				col.classList.add(...h.getClasses());
 			}
 
 			h.headerEl = col;
@@ -1039,7 +1039,7 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 			}
 
 			if (h.cls) {
-				header.classList.add(...h.cls.split(" "));
+				header.classList.add(...h.getClasses());
 			}
 
 			if(sticky) {

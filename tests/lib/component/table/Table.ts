@@ -58,6 +58,28 @@ describe("Table class", () => {
 		});
 	});
 
+	describe("cls", () => {
+
+		it("Accepts extra spaces in the classes of a column", function () {
+			for (const headers of [true, false]) {
+				const t = table({
+					store: store(),
+					headers,
+					columns: [column({id: "name", header: "Name", cls: " bold  red "})]
+				});
+				root.items.add(t);
+				t.store.loadData([{name: "A"}], false);
+
+				const td = t.el.querySelector("tr.data td")!;
+				expect(td.className.split(" ")).to.include.members(["bold", "red"]);
+				const header = headers ? t.el.querySelector("thead th")! : t.el.querySelector("colgroup col")!;
+				expect(header.classList.contains("bold")).to.equal(true);
+
+				t.remove();
+			}
+		});
+	});
+
 	describe("compact", () => {
 
 		const records = [{name: "Alpha", email: "a@example.com", modifiedAt: null}, {name: "Beta", email: "b@example.com", modifiedAt: null}];
