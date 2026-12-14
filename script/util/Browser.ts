@@ -59,6 +59,13 @@ class Browser {
 		return this.check(/windows|win32/, 'isWindows');
 	}
 
+	/**
+	 * True when the device has a touch screen, also an iPad, which has the user agent of a Mac
+	 */
+	public hasTouchScreen() {
+		return navigator.maxTouchPoints > 0 || (!!window.matchMedia && window.matchMedia("(any-pointer: coarse)").matches);
+	}
+
 	private _isMobile:boolean|undefined;
 
 	/**

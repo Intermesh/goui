@@ -380,6 +380,10 @@ export class List<StoreType extends Store = Store, EventMapType extends ListEven
 				}
 				tr.classList.remove('selected');
 			});
+
+			this.rowSelect.on('selectmodechange', () => {
+				this._swipeActions?.close(false);
+			});
 		}
 
 		return el;
@@ -539,15 +543,16 @@ export class List<StoreType extends Store = Store, EventMapType extends ListEven
 
 		if (this.rowSelection) {
 
-			this.rowSelection.on("selectionchange", ({selected}) => {
-				if (selected.length) {
+			this.rowSelection.on("selectionchange", ({target, selected}) => {
+				// in select mode a tap selects the row instead of opening it
+				if (selected.length && !target.selectMode) {
 					this.fire("navigate", {storeIndex: selected[0].storeIndex, record: selected[0].record});
 				}
 			});
 
 			this.el.addEventListener('keydown', (ev:any) => {
 
-				if (!ev.shiftKey && !ev.ctrlKey && !ev.metaKey && (ev.key == "ArrowDown" || ev.key == "ArrowUp")) {
+				if (!ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !this.rowSelect!.selectMode && (ev.key == "ArrowDown" || ev.key == "ArrowUp")) {
 
 					const selected = this.rowSelect!.getSelected();
 					if (selected.length) {

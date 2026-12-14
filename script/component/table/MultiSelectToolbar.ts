@@ -9,6 +9,7 @@ import {Table} from "./Table.js";
 import {t} from "../../Translate.js";
 import {btn, Button} from "../Button.js";
 import {Config} from "../Observable.js";
+import {browser} from "../../util/Browser.js";
 
 type TableRef = Table | ((mstb:MultiSelectToolbar) => Table);
 /**
@@ -29,17 +30,18 @@ export class MultiSelectToolbar extends Toolbar {
 
 			this.table = table instanceof Table ? table : table(this);
 
-			this.table.rowSelection!.on("selectionchange", ({target}) => {
-
-				const l = target.getSelected().length;
-
-				this.hidden = l < 2;
-
-				if (!this.hidden) {
-					this.label.text = l + " " + t("selected");
-				}
-			});
+			const rowSelect = this.table.rowSelection!;
+			rowSelect.on("selectionchange", () => this.update());
+			rowSelect.on("selectmodechange", () => this.update());
+			this.update();
 		})
+
+		// a handler that hides the toolbar after its action, like delete, ends the select mode
+		this.on("hide", () => {
+			if (this.table?.rowSelection?.selectMode) {
+				this.table.rowSelection.selectMode = false;
+			}
+		});
 
 		this.label = comp({tagName: "h3"});
 
@@ -47,7 +49,12 @@ export class MultiSelectToolbar extends Toolbar {
 			title: t("Back"),
 			icon: "chevron_left",
 			handler: () => {
-				this.table!.rowSelection!.clear();
+				const rowSelect = this.table!.rowSelection!;
+				if (rowSelect.selectMode) {
+					rowSelect.selectMode = false;
+				} else {
+					rowSelect.clear();
+				}
 			}
 		})
 
@@ -57,6 +64,58 @@ export class MultiSelectToolbar extends Toolbar {
 
 		this.baseCls = "goui-toolbar overlay multiselect";
 	}
+
+	/**
+	 * Show the toolbar when more than one row is selected, or in select mode
+	 */
+	private update() {
+		const rowSelect = this.table!.rowSelection!, l = rowSelect.getSelected().length;
+
+		this.hidden = l < 2 && !rowSelect.selectMode;
+
+		if (!this.hidden) {
+			this.label.text = l + " " + t("selected");
+		}
+	}
+}
+
+/**
+ * Create a button that switches on the select mode of a {@link Table}, see {@link RowSelect.selectMode}
+ *
+ * On touch screens there's no shift or ctrl key to select more rows. Put this button in the toolbar above the table and
+ * a {@link MultiSelectToolbar} with the actions over it. By default the button only shows on devices with a touch screen,
+ * like phones and tablets; set hidden to false to show it on every device.
+ *
+ * @example
+ * ```
+ * tbar({},
+ * 	selectmodebtn({table: noteGrid}),
+ * 	mstbar({table: noteGrid},
+ * 		"->",
+ * 		btn({icon: "delete", handler: (btn) => {
+ * 			noteGrid.delete();
+ * 			btn.parent!.hide();
+ * 		}})
+ * 	)
+ * );
+ * ```
+ *
+ * @param config
+ */
+export const selectmodebtn = (config: Config<Button> & {table: Table | (() => Table)}) => {
+	const {table, ...btnConfig} = config;
+	const b = btn({
+		text: t("Select"),
+		hidden: !browser.hasTouchScreen(),
+		...btnConfig
+	});
+
+	b.on("click", () => {
+		const tbl = table instanceof Table ? table : table();
+		tbl.rowSelection!.selectMode = true;
+	});
+
+	return b;
 }
 
 

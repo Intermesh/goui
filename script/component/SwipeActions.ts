@@ -9,6 +9,7 @@ import {Button, btn} from "./Button.js";
 import type {Menu} from "./menu/Menu.js";
 import {MaterialIcon} from "./MaterialIcon.js";
 import {E} from "../util";
+import {browser} from "../util/Browser.js";
 
 /**
  * A button that a swipe on a row reveals
@@ -257,7 +258,7 @@ export class SwipeActions {
 	 */
 	public open(storeIndex: number, side: Side = "end") {
 		const row = this.getRows()[storeIndex];
-		if(!row || this._disabled) {
+		if(!row || this._disabled || this.inSelectMode()) {
 			return false;
 		}
 		this.finishClose();
@@ -389,7 +390,7 @@ export class SwipeActions {
 		if(this._disabled) {
 			return false;
 		}
-		return this.mouse || navigator.maxTouchPoints > 0 || (!!window.matchMedia && window.matchMedia("(any-pointer: coarse)").matches);
+		return this.mouse || browser.hasTouchScreen();
 	}
 
 	/**
@@ -541,8 +542,15 @@ export class SwipeActions {
 
 	private stopSuppressClick = () => {};
 
+	/**
+	 * In select mode a tap selects the row, so it doesn't swipe. See {@link RowSelect.selectMode}.
+	 */
+	private inSelectMode() {
+		return !!this.list.rowSelection?.selectMode;
+	}
+
 	private onPointerDown(ev: PointerEvent) {
-		if(this._disabled || !ev.isPrimary || ev.button > 0 || (ev.pointerType == "mouse" && !this.mouse)) {
+		if(this._disabled || this.inSelectMode() || !ev.isPrimary || ev.button > 0 || (ev.pointerType == "mouse" && !this.mouse)) {
 			return;
 		}
 

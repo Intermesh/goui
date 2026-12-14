@@ -64,6 +64,11 @@ export interface RowSelectEventMap<StoreType extends Store = Store, RecordType e
 	 * @param storeIndex
 	 */
 	rowdeselect: {row: SelectedRow<StoreType, RecordType>}
+
+	/**
+	 * Fires when {@link RowSelect.selectMode} is switched on or off
+	 */
+	selectmodechange: {selectMode: boolean}
 }
 
 
@@ -122,6 +127,48 @@ export class RowSelect<StoreType extends Store = Store, RecordType extends Store
 	 * Enable multi selection
 	 */
 	public multiSelect = true;
+
+	private _selectMode = false;
+
+	private clickToAddBeforeSelectMode = false;
+
+	/**
+	 * Select mode, like the "Select" button of iOS apps, for touch screens that have no shift or ctrl key
+	 *
+	 * - A tap or click toggles a row instead of replacing the selection, and the arrow keys only move the focus.
+	 * - The list doesn't fire "navigate", and swipe actions are off. A "selectionchange" listener that opens the selected
+	 *   record should check this property, so that a tap doesn't open the record.
+	 * - The list gets the class "select-mode". A {@link Table} without a {@link CheckboxSelectColumn} shows a check mark
+	 *   on each row.
+	 * - The selection is cleared when the mode is switched on or off.
+	 *
+	 * A {@link MultiSelectToolbar} shows while the mode is on, and its back button switches it off. Use
+	 * {@link selectmodebtn} for the button that switches it on.
+	 */
+	public get selectMode() {
+		return this._selectMode;
+	}
+
+	public set selectMode(selectMode: boolean) {
+		if(this._selectMode == selectMode) {
+			return;
+		}
+
+		this.clear();
+		this._selectMode = selectMode;
+
+		if(selectMode) {
+			this.clickToAddBeforeSelectMode = this.clickToAdd;
+			this.clickToAdd = true;
+		} else {
+			this.clickToAdd = this.clickToAddBeforeSelectMode;
+		}
+
+		this.list.el.classList.toggle("select-mode", selectMode);
+		this.list.el.classList.toggle("select-mode-check", selectMode && !this.listHasCheckbox());
+
+		this.fire("selectmodechange", {selectMode});
+	}
 
 	private hasKeyUpListener: Boolean = false;
 	private readonly fireSelectionChange: () => Promise<void>;
@@ -459,7 +506,7 @@ export class RowSelect<StoreType extends Store = Store, RecordType extends Store
 				this.remove(record);
 			}
 		} else {
-			if(!this.listHasCheckbox()) {
+			if(!this.listHasCheckbox() && !this._selectMode) {
 
 				if(!this.clickToAdd) {
 					this.clear();

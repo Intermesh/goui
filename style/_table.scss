@@ -443,6 +443,38 @@
 	}
 }
 
+// The check mark of a row in select mode, when the table has no checkbox column. See RowSelect.selectMode.
+.goui-table.select-mode.select-mode-check tbody tr.data > td:first-child {
+	padding-left: util.dp(48);
+
+	&::after {
+		content: "radio_button_unchecked";
+		// not @extend %icon: its colours would follow classes of the cell, like "primary"
+		font-family: 'Material Symbols Rounded';
+		font-size: util.dp(24);
+		line-height: 1;
+		-webkit-font-feature-settings: 'liga';
+		-webkit-font-smoothing: antialiased;
+		position: absolute;
+		left: util.dp(16);
+		top: 50%;
+		transform: translateY(-50%);
+		color: config.$colorTextSecondary;
+		pointer-events: none;
+	}
+}
+
+// A cell at the start of a compact row, like an avatar, has a fixed width. The mark adds to it.
+.goui-table.compact-rows.select-mode.select-mode-check tbody tr.data > td.compact-side:first-child {
+	box-sizing: content-box;
+}
+
+.goui-table.select-mode.select-mode-check tbody tr.data.selected > td:first-child::after {
+	content: "check_circle";
+	font-variation-settings: 'FILL' 1;
+	color: config.$colorPrimary;
+}
+
 // The surface the table is on, for the background of sticky cells. Custom properties inherit, so the nearest one wins.
 .bg-lowest, .card, .main {
 	--table-surface: #{config.$surfaceLowest};
