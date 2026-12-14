@@ -8,6 +8,9 @@ button, html, input, select, textarea {
 }
 html {
 	font-size: var(--density); //makes everything smaller on desktop
+
+	// for media queries in scripts, like Table.compact
+	--breakpoint-small: #{config.$breakpointSmall};
 }
 
 @media (max-device-width:1200px) {

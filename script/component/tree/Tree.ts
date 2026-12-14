@@ -72,6 +72,9 @@ export class Tree<EventMap extends TreeEventMap = TreeEventMap> extends Table<Tr
 	constructor(protected nodeProvider: NodeProvider, columns:TableColumn[] = [new TreeColumn("text")]) {
 		super(new TreeStore(nodeProvider), columns);
 
+		// compact rows have no indentation and expand buttons
+		this.compact = false;
+
 		this.headers = columns.length > 1;
 
 		this.baseCls = this.baseCls + " tree";

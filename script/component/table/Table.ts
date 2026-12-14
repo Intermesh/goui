@@ -12,12 +12,40 @@ import {checkbox, CheckboxField} from "../form/index";
 import {Notifier} from "../../Notifier.js";
 import {draggable} from "../DraggableComponent.js";
 import {TableColumn} from "./TableColumns.js";
-import {List, ListEventMap} from "../List.js";
+import {List, ListEventMap, RowRenderer} from "../List.js";
 import {Config} from "../Observable.js";
 import {Sortable} from "../Sortable";
 import {btn, Button} from "../Button.js";
 import {t} from "../../Translate.js";
 
+
+/**
+ * Configuration of {@link Table.compact}
+ */
+export interface TableCompactConfig {
+	/**
+	 * The lines of a row, at most 3. A line is the id of a column, or a list of ids for several values on one line. The
+	 * first value of a line takes the free space, the others are aligned at the end. The column renderers render the
+	 * values, also of hidden columns. Defaults to the first 3 visible columns.
+	 *
+	 * @example
+	 * ```
+	 * lines: [["name", "modifiedAt"], "modifier/name"]
+	 * ```
+	 */
+	lines?: (string | string[])[];
+
+	/**
+	 * Renders the cell of a row instead of {@link lines}, like the renderer of a {@link List}. The element passed is
+	 * the cell between the cells of the columns with a {@link TableColumn.compactPosition}.
+	 */
+	renderer?: RowRenderer;
+
+	/**
+	 * Media query that switches to compact rows. Defaults to {@link Table.smallDeviceMedia}.
+	 */
+	media?: string;
+}
 
 /**
  * Table component
@@ -119,6 +147,10 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 
 		super(store, (record, row, me, storeIndex) => {
 
+			if(this.compactActive) {
+				return this.renderCompactRow(record, row, storeIndex);
+			}
+
 			const sort = this.getColumnSort(), frozenIndex = this.getFrozenIndex(sort);
 			let left = 0, stickyLeft = true, index = -1;
 			for (let id of sort) {
@@ -133,68 +165,7 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 				const td = document.createElement("td");
 				row.append(td);
 
-				let value = undefined;
-				try {
-					value = c.property ? ObjectUtil.get(record, c.property) : undefined;
-				} catch (e)
-				{
-					//ignore invalid pointers.
-				}
-
-				const strToTd = (str:string) => {
-					if(c.htmlEncode) {
-						td.innerText = str;
-					} else {
-						td.innerHTML = str;
-					}
-				}
-
-
-				let r, rendered = false;
-				if(storeIndex === -1 && c.footerRenderer) {
-					// rendering footer
-					r = c.footerRenderer(value, record, td, this, c);
-					rendered = true;
-
-				} else {
-					if(c.renderer) {
-						r = c.renderer(value, record, td, this, storeIndex, c);
-						if(storeIndex !== -1) {
-							c.fire("render", {result: r, record, storeIndex, td});
-						}
-						rendered = true;
-					}
-				}
-
-				if (rendered) {
-
-					if (r) {
-
-						if (typeof r === "string") {
-							strToTd(r);
-						} else if (r instanceof Component) {
-							r.parent = this;
-							r.render(td);
-						} else if(r instanceof Promise) {
-							r.then((s) => {
-								if (!s || this.removed) {
-									return;
-								}
-								if (s instanceof Component) {
-									s.parent = this;
-									s.render(td);
-								} else {
-									strToTd(s);
-								}
-							})
-						} else {
-							strToTd(r + "");
-						}
-					}
-				} else {
-
-					strToTd(value != undefined && value != null ? value : "");
-				}
+				this.renderCell(c, record, td, storeIndex);
 
 				if (c.align) {
 					td.style.textAlign = c.align;
@@ -229,6 +200,268 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 		this.observeVisibleWidth();
 
 		this.reorderColumns = true;
+	}
+
+	/**
+	 * Renders the value of a column in a cell, or in an element of a compact row
+	 */
+	private renderCell(c: TableColumn, record: any, td: HTMLElement, storeIndex: number) {
+		let value = undefined;
+		try {
+			value = c.property ? ObjectUtil.get(record, c.property) : undefined;
+		} catch (e)
+		{
+			//ignore invalid pointers.
+		}
+
+		const strToTd = (str:string) => {
+			if(c.htmlEncode) {
+				td.innerText = str;
+			} else {
+				td.innerHTML = str;
+			}
+		}
+
+
+		let r, rendered = false;
+		if(storeIndex === -1 && c.footerRenderer) {
+			// rendering footer
+			r = c.footerRenderer(value, record, td as HTMLTableCellElement, this, c);
+			rendered = true;
+
+		} else {
+			if(c.renderer) {
+				r = c.renderer(value, record, td as HTMLTableCellElement, this, storeIndex, c);
+				if(storeIndex !== -1) {
+					c.fire("render", {result: r, record, storeIndex, td: td as HTMLTableCellElement});
+				}
+				rendered = true;
+			}
+		}
+
+		if (rendered) {
+
+			if (r) {
+
+				if (typeof r === "string") {
+					strToTd(r);
+				} else if (r instanceof Component) {
+					r.parent = this;
+					r.render(td);
+				} else if(r instanceof Promise) {
+					r.then((s) => {
+						if (!s || this.removed) {
+							return;
+						}
+						if (s instanceof Component) {
+							s.parent = this;
+							s.render(td);
+						} else {
+							strToTd(s);
+						}
+					})
+				} else {
+					strToTd(r + "");
+				}
+			}
+		} else {
+
+			strToTd(value != undefined && value != null ? value : "");
+		}
+	}
+
+	/**
+	 * Show each row as a list item of 1 to 3 lines when the screen is small. The headers are hidden then, and the table is
+	 * as wide as its container, so it doesn't scroll horizontally. Columns with a {@link TableColumn.compactPosition},
+	 * like the checkbox and the menu, keep their own cell before or after the lines. So does a sticky column after a normal
+	 * column, which sticks to the right like a menu. The menu of a {@link menucolumn} is left out when a swipe action
+	 * opens it, see {@link SwipeActions.opensRowMenu}.
+	 *
+	 * When not set, a table with headers shows its first 3 visible columns on 3 lines. Set it to false to always show the
+	 * columns, like for an editable grid.
+	 *
+	 * @example
+	 * ```
+	 * compact: {lines: [["name", "modifiedAt"], "modifier/name"]}
+	 * ```
+	 */
+	public set compact(compact: TableCompactConfig | false | undefined) {
+		this._compact = compact;
+		if(this.rendered) {
+			const was = this.compactActive;
+			this.initCompact();
+			if(was || this.compactActive) {
+				this.rerender();
+			}
+		}
+	}
+
+	public get compact(): TableCompactConfig | false | undefined {
+		return this._compact;
+	}
+
+	private _compact?: TableCompactConfig | false;
+
+	private compactActive = false;
+
+	/**
+	 * Kept, because Firefox may garbage collect a media query list without a reference, and its change listener with it
+	 */
+	private compactMql?: MediaQueryList;
+
+	private compactListener?: () => void;
+
+	/**
+	 * True when the rows are rendered compact, see {@link compact}
+	 */
+	public isCompact() {
+		return this.compactActive;
+	}
+
+	/**
+	 * The media query of a small device. The breakpoint is the --breakpoint-small property of the stylesheet, so the
+	 * scripts and the stylesheet switch at the same width.
+	 */
+	public static smallDeviceMedia() {
+		const breakpoint = getComputedStyle(document.documentElement).getPropertyValue("--breakpoint-small").trim();
+		// without the GOUI stylesheet, like in tests: the default of $breakpointSmall in _config.scss
+		return `(max-width: ${breakpoint || "576px"})`;
+	}
+
+	private setCompactActive(active: boolean) {
+		this.compactActive = active;
+		this.el.classList.toggle("compact-rows", active);
+	}
+
+	private initCompact() {
+		this.stopCompact();
+
+		const enabled = this._compact !== false && (this._compact !== undefined || this.headers);
+		if(!enabled || !window.matchMedia) {
+			this.setCompactActive(false);
+			return;
+		}
+
+		const mql = this.compactMql = window.matchMedia((this._compact && this._compact.media) || Table.smallDeviceMedia());
+		this.setCompactActive(mql.matches);
+
+		this.compactListener = () => {
+			const was = this.compactActive;
+			this.setCompactActive(mql.matches);
+			if(was != this.compactActive && this.rendered) {
+				this.rerender();
+			}
+		};
+		mql.addEventListener("change", this.compactListener);
+	}
+
+	private stopCompact() {
+		if(this.compactMql && this.compactListener) {
+			this.compactMql.removeEventListener("change", this.compactListener);
+		}
+		this.compactMql = undefined;
+		this.compactListener = undefined;
+	}
+
+	/**
+	 * The menu of the {@link menucolumn}
+	 */
+	public getRowMenu(): Menu | undefined {
+		return this.columns.find(c => c.rowMenu)?.rowMenu;
+	}
+
+	/**
+	 * The visible columns with their place in a compact row: their {@link TableColumn.compactPosition}, or "end" for a
+	 * sticky column after a normal column, which sticks to the right like a menu. The others can be lines.
+	 */
+	private getCompactColumns() {
+		const columns: {column: TableColumn, position?: "start" | "end"}[] = [];
+		let afterNormal = false;
+		for(const id of this.getColumnSort()) {
+			const c = this._columns[id];
+			if(!c || c.hidden) {
+				continue;
+			}
+			columns.push({column: c, position: c.compactPosition ?? (c.sticky && afterNormal ? "end" : undefined)});
+			if(!c.sticky) {
+				afterNormal = true;
+			}
+		}
+		return columns;
+	}
+
+	/**
+	 * The lines of {@link compact}, or the first 3 visible columns
+	 */
+	private getCompactLines(columns: ReturnType<Table["getCompactColumns"]>): (string | string[])[] {
+		if(this._compact && this._compact.lines) {
+			return this._compact.lines;
+		}
+		return columns.filter(c => !c.position).slice(0, 3).map(c => c.column.id);
+	}
+
+	private renderCompactRow(record: any, row: HTMLElement, storeIndex: number) {
+		if(storeIndex === -1) {
+			// no footer in compact mode
+			return;
+		}
+
+		const columns = this.getCompactColumns();
+
+		// the row menu is a swipe away, so the row doesn't need the menu button too
+		const swipeMenu = this.swipeActions?.opensRowMenu(record, storeIndex) ?? false;
+
+		const renderSide = (position: "start" | "end") => {
+			for(const {column: c, position: p} of columns) {
+				if(p != position || (swipeMenu && c.rowMenu)) {
+					continue;
+				}
+				c.parent = this;
+				const sideTd = E("td").cls("compact-side");
+				if (c.cls) {
+					sideTd.classList.add(...c.cls.split(" "));
+				}
+				row.append(sideTd);
+				this.renderCell(c, record, sideTd, storeIndex);
+			}
+		}
+
+		renderSide("start");
+
+		const td = E("td").cls("compact-cell");
+		row.append(td);
+
+		renderSide("end");
+
+		if(this._compact && this._compact.renderer) {
+			const r = this._compact.renderer(record, td, this, storeIndex);
+			if (typeof r === "string") {
+				td.innerHTML = r;
+			} else if (Array.isArray(r)) {
+				r.forEach(c => {
+					c.parent = this;
+					c.render(td);
+				});
+			}
+			return;
+		}
+
+		this.getCompactLines(columns).slice(0, 3).forEach((line, index) => {
+			const lineEl = E("div").cls("compact-line" + (index == 0 ? " primary" : ""));
+			td.append(lineEl);
+
+			for(const id of Array.isArray(line) ? line : [line]) {
+				const c = this._columns[id];
+				if(!c) {
+					console.warn("Compact line has an unknown column: " + id);
+					continue;
+				}
+				c.parent = this;
+				const valueEl = E("span").cls("compact-value");
+				lineEl.append(valueEl);
+				this.renderCell(c, record, valueEl, storeIndex);
+			}
+		});
 	}
 
 	/**
@@ -285,14 +518,8 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 	 */
 	public overflowTooltip = true;
 
-	/**
-	 * The menu of the {@link menucolumn}
-	 */
-	public getRowMenu(): Menu | undefined {
-		return this.columns.find(c => c.rowMenu)?.rowMenu;
-	}
-
 	protected internalRemove() {
+		this.stopCompact();
 		if (this.columnMenu) {
 			this.columnMenu.remove();
 		}
@@ -302,6 +529,7 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 	protected internalRender() {
 
 		this.initColumns();
+		this.initCompact();
 
 		const el =  super.internalRender();
 
@@ -1125,7 +1353,7 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 
 	protected renderSkeleton(count: number): HTMLElement {
 		const tbody = document.createElement("tbody"),
-			columns = this.columns.filter(c => !c.hidden);
+			columns = this.compactActive ? [this.columns[0]] : this.columns.filter(c => !c.hidden);
 
 		for(let i = 0; i < count; i++) {
 			const tr = document.createElement("tr");

@@ -192,6 +192,13 @@ export class TableColumn<EventMap extends TableColumnEventMap = TableColumnEvent
 	public htmlEncode: boolean = true
 
 	/**
+	 * Show the column as a cell before ("start") or after ("end") the lines of a compact row, like the checkbox and the
+	 * menu. See {@link Table.compact}. Defaults to "end" for a sticky column after a normal column. Other columns only show
+	 * in compact rows when they are in the lines.
+	 */
+	public compactPosition?: "start" | "end"
+
+	/**
 	 * The menu of each row, set by {@link menucolumn}. See {@link Table.getRowMenu}.
 	 */
 	public rowMenu?: Menu
@@ -339,6 +346,7 @@ export class CheckboxColumn extends TableColumn<CheckboxColumnEventMap> {
 		this.cls = "checkbox-select-column";
 		this.htmlEncode = false;
 		this.width = 40;
+		this.compactPosition = "end";
 	}
 
 	public checkboxConfig?: CheckboxFieldConfig;
@@ -446,6 +454,7 @@ export class CheckboxSelectColumn extends TableColumn {
 		this.htmlEncode = false;
 		this.cls = "checkbox-select-column";
 		this.width = 40;
+		this.compactPosition = "start";
 	}
 
 	init(table: Table) {
@@ -518,6 +527,7 @@ export const menucolumn = (config:Config<TableColumn> & {menu: Menu}) => {
 	return column({
 		cls: "menu-column",
 		sticky: true,
+		compactPosition: "end",
 		rowMenu: config.menu,
 		width: 32,
 		minWidth: 32,

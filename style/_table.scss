@@ -473,3 +473,66 @@
 		}
 	}
 }
+
+// Each row as a list item of 1 to 3 lines on a small screen, see Table.compact
+.goui-table.compact-rows {
+	// Table.ts sets the width of the columns on the element
+	width: 100% !important;
+
+	> thead, > colgroup, > tfoot {
+		display: none;
+	}
+
+	// a column with a compactPosition, like the checkbox and the menu. The headers and colgroup are hidden, so the first
+	// row sets the widths.
+	tbody tr.data > td.compact-side {
+		width: util.dp(48);
+		padding-left: 0;
+		padding-right: 0;
+		text-align: center;
+	}
+
+	tbody tr.data > td.compact-cell {
+		white-space: normal;
+		padding-top: util.dp(10);
+		padding-bottom: calc(#{util.dp(10)} + 1px);
+	}
+
+	.compact-line {
+		display: flex;
+		align-items: baseline;
+		gap: util.dp(8);
+		min-width: 0;
+		color: config.$colorTextSecondary;
+		font-size: util.sp(13);
+		line-height: util.dp(20);
+
+		&.primary {
+			color: inherit;
+			font-size: inherit;
+			line-height: util.dp(24);
+		}
+	}
+
+	.compact-value {
+		flex: 0 0 auto;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+
+		&:first-child {
+			flex: 1 1 auto;
+			min-width: 0;
+		}
+	}
+
+	// the first value is the title of the row
+	.compact-line.primary > .compact-value:first-child {
+		font-weight: 600;
+	}
+
+	.compact-line.primary > .compact-value:not(:first-child) {
+		color: config.$colorTextSecondary;
+		font-size: util.sp(13);
+	}
+}
