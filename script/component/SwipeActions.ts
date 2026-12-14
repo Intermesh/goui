@@ -195,6 +195,9 @@ export class SwipeActions {
 		el.addEventListener("pointermove", ev => this.onPointerMove(ev));
 		el.addEventListener("pointerup", ev => this.onPointerUp(ev));
 		el.addEventListener("pointercancel", ev => this.onPointerCancel(ev));
+		// Safari on iOS ignores preventDefault() on pointer events. Without this a swipe to the right is the back gesture
+		// of the browser, which cancels the swipe.
+		el.addEventListener("touchmove", ev => this.onTouchMove(ev), {passive: false});
 
 		list.store.on("beforeload", this.onStoreChange);
 		list.store.on("add", this.onStoreChange);
@@ -593,8 +596,7 @@ export class SwipeActions {
 			if(Math.abs(dx) < SwipeActions.threshold && Math.abs(dy) < SwipeActions.threshold) {
 				return;
 			}
-			const horizontal = Math.abs(dx) > Math.abs(dy) * 1.5;
-			if(!horizontal || (!this.revealed && !this.getActions(this.sideOf(dx), g.row).length)) {
+			if(!this.isSwipe(dx, dy, g.row)) {
 				// a scroll, or a swipe to a side without buttons
 				this.gesture = undefined;
 				return;
@@ -652,6 +654,15 @@ export class SwipeActions {
 
 		this.suppressClick();
 
+		this.settle(g.velocity);
+	}
+
+	/**
+	 * Opens or closes the row after a swipe, by a flick or else by how far the row moved
+	 *
+	 * @param velocity Of the pointer at the end of the swipe in px per ms, 0 when unknown
+	 */
+	private settle(velocity: number) {
 		const r = this.revealed;
 		if(!r) {
 			return;
@@ -660,8 +671,8 @@ export class SwipeActions {
 		const openOffset = this.openOffset(r),
 			// the direction that opens the row
 			sign = Math.sign(openOffset),
-			flick = Math.abs(g.velocity) > .5,
-			open = flick ? Math.sign(g.velocity) == sign : Math.abs(r.offset) > r.width / 2 && Math.sign(r.offset) == sign;
+			flick = Math.abs(velocity) > .5,
+			open = flick ? Math.sign(velocity) == sign : Math.abs(r.offset) > r.width / 2 && Math.sign(r.offset) == sign;
 
 		if(open) {
 			this.moveTo(r, openOffset, true);
@@ -678,12 +689,34 @@ export class SwipeActions {
 		}
 		this.gesture = undefined;
 		this.list.el.classList.remove("swiping");
-		if(g.swiping && this.revealed) {
-			if(g.startOffset == 0) {
-				this.close();
-			} else {
-				this.moveTo(this.revealed, this.openOffset(this.revealed), true);
-			}
+		if(g.swiping) {
+			// the browser took over the touch, like for a gesture of the system. The row stays where the swipe took it, open
+			// when it moved far enough.
+			this.settle(0);
+		}
+	}
+
+	/**
+	 * True when a movement from the start of a gesture is a swipe to a side with buttons, and not a scroll
+	 */
+	private isSwipe(dx: number, dy: number, row: HTMLElement) {
+		if(Math.abs(dx) < SwipeActions.threshold && Math.abs(dy) < SwipeActions.threshold) {
+			return false;
+		}
+		const horizontal = Math.abs(dx) > Math.abs(dy) * 1.5;
+		return horizontal && (!!this.revealed || this.getActions(this.sideOf(dx), row).length > 0);
+	}
+
+	private onTouchMove(ev: TouchEvent) {
+		const g = this.gesture;
+		if(!g || !ev.cancelable) {
+			return;
+		}
+		// the pointer events may come after the touch events, so also check the movement that isn't a swipe yet. Not a
+		// small one: preventing the first touchmove would also stop vertical scrolling.
+		const t = ev.touches[0];
+		if(g.swiping || (g.swiping === undefined && t && this.isSwipe(t.clientX - g.startX, t.clientY - g.startY, g.row))) {
+			ev.preventDefault();
 		}
 	}
 }

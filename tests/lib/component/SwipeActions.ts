@@ -36,6 +36,16 @@ function swipe(el: Element, toX: number, pointerType = "touch") {
 	pointer(el, "pointerup", toX, 0, pointerType);
 }
 
+/**
+ * Dispatch a touchmove of one finger and return whether a listener prevented it
+ */
+function touchmove(el: Element, x: number, y = 0) {
+	const ev = new Event("touchmove", {bubbles: true, cancelable: true});
+	Object.defineProperty(ev, "touches", {value: [{clientX: x, clientY: y}]});
+	el.dispatchEvent(ev);
+	return ev.defaultPrevented;
+}
+
 function click(el: Element) {
 	el.dispatchEvent(new MouseEvent("mousedown", {bubbles: true, cancelable: true, detail: 1}));
 	el.dispatchEvent(new MouseEvent("click", {bubbles: true, cancelable: true, detail: 1}));
@@ -122,6 +132,71 @@ describe("SwipeActions class", () => {
 
 			expect(l.swipeActions!.isOpen()).to.equal(false);
 			expect(rows(l)[0].style.transform).to.equal("translateX(0px)");
+
+			l.remove();
+		});
+
+		it("Keeps the row open when the browser cancels a long swipe", function () {
+			const l = createList({start: [{text: "Edit", handler: () => {}}]});
+			const row = rows(l)[0];
+
+			pointer(row, "pointerdown", 200);
+			for (let x = 215; x <= 290; x += 15) {
+				pointer(row, "pointermove", x);
+			}
+			pointer(row, "pointercancel", 290);
+
+			expect(l.swipeActions!.isOpen()).to.equal(true);
+			expect(row.style.transform).to.equal("translateX(72px)");
+
+			l.remove();
+		});
+
+		it("Closes the row when the browser cancels a short swipe", function () {
+			const l = createList({start: [{text: "Edit", handler: () => {}}]});
+			const row = rows(l)[0];
+
+			pointer(row, "pointerdown", 200);
+			pointer(row, "pointermove", 215);
+			pointer(row, "pointermove", 230);
+			pointer(row, "pointercancel", 230);
+
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+
+			l.remove();
+		});
+
+		it("Prevents the touchmove of a swipe, so the browser doesn't navigate back", function () {
+			const l = createList({start: [{text: "Edit", handler: () => {}}]});
+			const row = rows(l)[0];
+
+			pointer(row, "pointerdown", 200);
+			// too small to tell a swipe from a scroll
+			expect(touchmove(row, 203)).to.equal(false);
+			// before the pointermove of the same movement
+			expect(touchmove(row, 215)).to.equal(true);
+			pointer(row, "pointermove", 215);
+			expect(touchmove(row, 230)).to.equal(true);
+			pointer(row, "pointerup", 230);
+
+			expect(touchmove(row, 240)).to.equal(false);
+
+			l.remove();
+		});
+
+		it("Doesn't prevent the touchmove of a scroll or a swipe to a side without buttons", function () {
+			const l = createList({end: [deleteAction]});
+			const row = rows(l)[0];
+
+			pointer(row, "pointerdown", 200);
+			expect(touchmove(row, 205, 30)).to.equal(false);
+			pointer(row, "pointermove", 205, 30);
+			expect(touchmove(row, 100, 60)).to.equal(false);
+			pointer(row, "pointerup", 100, 60);
+
+			pointer(row, "pointerdown", 200);
+			expect(touchmove(row, 230)).to.equal(false);
+			pointer(row, "pointerup", 230);
 
 			l.remove();
 		});
