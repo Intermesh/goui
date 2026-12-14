@@ -95,6 +95,22 @@ describe("RowSelect class", () => {
 			t.remove();
 		});
 
+		it("Doesn't fire rowdblclick", function () {
+			const t = createTable();
+			let dblclicks = 0;
+			t.on("rowdblclick", () => dblclicks++);
+			const td = rows(t)[0].querySelector("td")!;
+
+			td.dispatchEvent(new MouseEvent("dblclick", {bubbles: true, cancelable: true}));
+			expect(dblclicks).to.equal(1);
+
+			t.rowSelection!.selectMode = true;
+			td.dispatchEvent(new MouseEvent("dblclick", {bubbles: true, cancelable: true}));
+			expect(dblclicks).to.equal(1);
+
+			t.remove();
+		});
+
 		it("Moves only the focus with the arrow keys", function () {
 			const t = createTable();
 			t.rowSelection!.selectMode = true;

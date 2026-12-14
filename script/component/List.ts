@@ -61,7 +61,7 @@ export interface ListEventMap extends ComponentEventMap {
 	};
 
 	/**
-	 * Fires when a row is double clicked.
+	 * Fires when a row is double clicked. Not in select mode, see {@link RowSelect.selectMode}.
 	 */
 	rowdblclick: {
 		/** The index in the store. */
@@ -345,7 +345,10 @@ export class List<StoreType extends Store = Store, EventMapType extends ListEven
 		el.on("mousedown", (e) => {
 			this.onMouseEvent(e, "rowmousedown");
 		}).on("dblclick", (e) => {
-			this.onMouseEvent(e, "rowdblclick");
+			// in select mode two quick taps select and deselect the row, they don't open it
+			if (!this.rowSelect?.selectMode) {
+				this.onMouseEvent(e, "rowdblclick");
+			}
 		}).on("click", (e) => {
 			this.onMouseEvent(e, "rowclick");
 		}).on("contextmenu", (e) => {

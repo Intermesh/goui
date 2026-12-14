@@ -136,7 +136,7 @@ export class RowSelect<StoreType extends Store = Store, RecordType extends Store
 	 * Select mode, like the "Select" button of iOS apps, for touch screens that have no shift or ctrl key
 	 *
 	 * - A tap or click toggles a row instead of replacing the selection, and the arrow keys only move the focus.
-	 * - The list doesn't fire "navigate", and swipe actions are off. A "selectionchange" listener that opens the selected
+	 * - The list doesn't fire "navigate" and "rowdblclick", and swipe actions are off. A "selectionchange" listener that opens the selected
 	 *   record should check this property, so that a tap doesn't open the record.
 	 * - The list gets the class "select-mode". A {@link Table} without a {@link CheckboxSelectColumn} shows a check mark
 	 *   on each row.
