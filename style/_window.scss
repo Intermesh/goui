@@ -100,8 +100,6 @@
 		width: auto !important;
 		height: auto !important;
 		padding:0;
-		// clear of the status bar of an installed iOS app that is over the page. The page behind shows through.
-		padding-top: env(safe-area-inset-top);
 		> .resize-handle-padder {
 			border-radius: 0 !important;
 			border: 0 !important;
@@ -126,8 +124,6 @@
 			width: auto !important;
 			height: auto !important;
 			resize: none !important;
-			// clear of the status bar of an installed iOS app that is over the page
-			padding-top: max(#{util.dp(8)}, env(safe-area-inset-top));
 		}
 
 		// A short dialog, like a confirm, at the bottom of the screen with the buttons within reach of the thumb. See
