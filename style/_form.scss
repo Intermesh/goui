@@ -880,6 +880,8 @@
 		&.button { // check buttons should be in segment .group
 
 			.control {
+				flex: 1;
+
 				&>:not(:first-child) {
 					.box-label {
 						border-top-left-radius: 0;
