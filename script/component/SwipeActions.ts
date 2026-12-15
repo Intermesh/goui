@@ -75,6 +75,13 @@ export interface SwipeActionsConfig<RecordType = any> {
 	 * rows.
 	 */
 	mouse?: boolean;
+
+	/**
+	 * Swipe further than the buttons to run the outermost one: the last button at the end or the first at the start. It
+	 * grows while the row moves and runs when the swipe ends past {@link SwipeActions.fullSwipeRatio} of the row. An
+	 * action with a menu doesn't run by a full swipe. On by default.
+	 */
+	fullSwipe?: boolean;
 }
 
 type Side = "start" | "end";
@@ -103,6 +110,14 @@ interface Revealed {
 	width: number;
 	/** current offset of the row in px, positive is to the right */
 	offset: number;
+	bar: HTMLElement;
+	actions: SwipeAction[];
+	/** index of the action a full swipe runs, undefined when a full swipe isn't possible */
+	fullIndex?: number;
+	/** distance in px from which a swipe runs the action at {@link fullIndex} */
+	fullDistance: number;
+	/** true while the row is past {@link fullDistance}: releasing it runs the action */
+	full: boolean;
 }
 
 /**
@@ -145,6 +160,17 @@ export class SwipeActions {
 	 */
 	public static fallbackActionWidth = 72;
 
+	/**
+	 * Part of the row width a swipe must pass to run the outermost button, see {@link SwipeActionsConfig.fullSwipe}
+	 */
+	public static fullSwipeRatio = .6;
+
+	/**
+	 * Distance in px past the buttons a swipe must at least move to run the outermost button, for narrow rows and rows
+	 * that can't be measured
+	 */
+	public static fullSwipeMinDistance = 48;
+
 	private gesture?: Gesture;
 	private revealed?: Revealed;
 	private closeTimeout?: ReturnType<typeof setTimeout>;
@@ -152,6 +178,7 @@ export class SwipeActions {
 	public start?: SwipeActionList;
 	public end?: SwipeActionList;
 	public mouse = false;
+	public fullSwipe = true;
 
 	/**
 	 * The menu of a swipe action while it shows. It closes itself on a click outside it.
@@ -440,23 +467,7 @@ export class SwipeActions {
 				text: action.text,
 				title: action.text,
 				cls: "swipe-action " + (action.cls ?? ""),
-				handler: (button) => {
-					if(this.revealed?.row !== row) {
-						// closing, like by the tap that closed the menu of this button
-						return;
-					}
-					// the row may have moved in the store since it opened
-					const index = this.getRows().indexOf(row),
-						record = this.list.store.get(index);
-					if(record && action.menu) {
-						this.showMenu(action.menu, button, index);
-						return;
-					}
-					this.close();
-					if(record && action.handler) {
-						action.handler(record, index, this.list);
-					}
-				}
+				handler: (button) => this.run(action, button, row)
 			});
 			b.render(bar);
 			return b;
@@ -469,10 +480,44 @@ export class SwipeActions {
 
 		const width = bar.offsetWidth || buttons.length * SwipeActions.fallbackActionWidth;
 
+		// the button at the outer edge of the row
+		let fullIndex: number | undefined = side == "start" ? 0 : actions.length - 1;
+		if(!this.fullSwipe || actions[fullIndex].menu) {
+			fullIndex = undefined;
+		} else {
+			buttons[fullIndex].el.classList.add("swipe-action-full");
+		}
+		const fullDistance = Math.max(row.getBoundingClientRect().width * SwipeActions.fullSwipeRatio, width + SwipeActions.fullSwipeMinDistance);
+
 		row.classList.add("swipe-row");
 
-		this.revealed = {row, side, layer, buttons, width, offset: this.revealed?.row == row ? this.revealed.offset : 0};
+		this.revealed = {
+			row, side, layer, bar, buttons, actions, width, fullIndex, fullDistance,
+			full: false,
+			offset: this.revealed?.row == row ? this.revealed.offset : 0
+		};
 		return this.revealed;
+	}
+
+	/**
+	 * Runs an action of the open row, after a click on its button or a full swipe
+	 */
+	private run(action: SwipeAction, button: Button, row: HTMLElement) {
+		if(this.revealed?.row !== row) {
+			// closing, like by the tap that closed the menu of this button
+			return;
+		}
+		// the row may have moved in the store since it opened
+		const index = this.getRows().indexOf(row),
+			record = this.list.store.get(index);
+		if(record && action.menu) {
+			this.showMenu(action.menu, button, index);
+			return;
+		}
+		this.close();
+		if(record && action.handler) {
+			action.handler(record, index, this.list);
+		}
 	}
 
 	/**
@@ -496,6 +541,31 @@ export class SwipeActions {
 		r.offset = offset;
 		r.row.classList.toggle("swipe-animate", animate);
 		r.row.style.transform = `translateX(${offset}px)`;
+		this.stretch(r, offset, animate);
+	}
+
+	/**
+	 * Widens the buttons when the row moves further than they are wide. The outermost button takes the extra space and
+	 * covers the others past the full swipe distance.
+	 */
+	private stretch(r: Revealed, offset: number, animate: boolean) {
+		const abs = Math.abs(offset);
+		r.layer.classList.toggle("swipe-animate", animate);
+		r.bar.style.width = r.fullIndex !== undefined && abs > r.width ? abs + "px" : "";
+
+		const full = r.fullIndex !== undefined && abs >= r.fullDistance;
+		if(full != r.full) {
+			r.full = full;
+			r.layer.classList.toggle("full", full);
+			if(full && !animate && navigator.vibrate) {
+				// a tick, like the phone does when a full swipe will run the action
+				try {
+					navigator.vibrate(10);
+				} catch(e) {
+					// not allowed
+				}
+			}
+		}
 	}
 
 	private listenToDocument(listen: boolean) {
@@ -634,9 +704,9 @@ export class SwipeActions {
 			return;
 		}
 
-		// resist moving further than the buttons are wide
+		// resist moving further than the buttons are wide, unless a full swipe can run the outermost button
 		const abs = Math.abs(offset);
-		if(abs > r.width) {
+		if(abs > r.width && r.fullIndex === undefined) {
 			offset = Math.sign(offset) * (r.width + (abs - r.width) * .3);
 		}
 		this.moveTo(r, offset, false);
@@ -661,6 +731,12 @@ export class SwipeActions {
 		}
 
 		this.suppressClick();
+
+		const r = this.revealed;
+		if(r?.full && r.fullIndex !== undefined) {
+			this.run(r.actions[r.fullIndex], r.buttons[r.fullIndex], r.row);
+			return;
+		}
 
 		this.settle(g.velocity);
 	}

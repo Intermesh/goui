@@ -275,6 +275,112 @@ describe("SwipeActions class", () => {
 		});
 	});
 
+	describe("full swipe", () => {
+
+		const archived: any[] = [];
+		const archiveAction = {text: "Archive", handler: (record: any) => archived.push(record)};
+
+		beforeEach(() => {
+			archived.length = 0;
+		});
+
+		it("Runs the last end button when swiping far to the left", function () {
+			const l = createList({end: [archiveAction, deleteAction]});
+
+			// the buttons are 144px wide in jsdom, so a full swipe needs 192px
+			swipe(rows(l)[1], 0);
+
+			expect(deleted.length).to.equal(1);
+			expect(deleted[0].record.id).to.equal(2);
+			expect(archived.length).to.equal(0);
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+
+			l.remove();
+		});
+
+		it("Runs the first start button when swiping far to the right", function () {
+			const l = createList({start: [archiveAction, deleteAction]});
+
+			swipe(rows(l)[0], 400);
+
+			expect(archived.length).to.equal(1);
+			expect(archived[0].id).to.equal(1);
+			expect(deleted.length).to.equal(0);
+
+			l.remove();
+		});
+
+		it("Grows the outermost button and opens the row when the swipe goes back before the end", function () {
+			const l = createList({end: [deleteAction]});
+			const row = rows(l)[0];
+
+			pointer(row, "pointerdown", 200);
+			for (let x = 185; x >= 50; x -= 15) {
+				pointer(row, "pointermove", x);
+			}
+
+			const layer = l.el.querySelector<HTMLElement>(".swipe-actions-layer")!,
+				bar = layer.querySelector<HTMLElement>(".swipe-actions-bar")!;
+			expect(row.style.transform).to.equal("translateX(-150px)");
+			expect(bar.style.width).to.equal("150px");
+			expect(layer.classList.contains("full")).to.equal(true);
+			expect(layer.querySelector(".swipe-action-full")).to.not.equal(null);
+
+			pointer(row, "pointermove", 100);
+			expect(bar.style.width).to.equal("100px");
+			expect(layer.classList.contains("full")).to.equal(false);
+
+			pointer(row, "pointermove", 110);
+			pointer(row, "pointerup", 110);
+
+			expect(deleted.length).to.equal(0);
+			expect(l.swipeActions!.isOpen()).to.equal(true);
+			expect(row.style.transform).to.equal("translateX(-72px)");
+			expect(bar.style.width).to.equal("");
+
+			l.remove();
+		});
+
+		it("Doesn't run a button when the browser cancels a full swipe", function () {
+			const l = createList({end: [deleteAction]});
+			const row = rows(l)[0];
+
+			pointer(row, "pointerdown", 200);
+			for (let x = 185; x >= 50; x -= 15) {
+				pointer(row, "pointermove", x);
+			}
+			pointer(row, "pointercancel", 50);
+
+			expect(deleted.length).to.equal(0);
+			expect(l.swipeActions!.isOpen()).to.equal(true);
+
+			l.remove();
+		});
+
+		it("Doesn't run a button when fullSwipe is off", function () {
+			const l = createList({end: [deleteAction], fullSwipe: false});
+
+			swipe(rows(l)[0], 0);
+
+			expect(deleted.length).to.equal(0);
+			expect(l.swipeActions!.isOpen()).to.equal(true);
+			expect(l.el.querySelector(".swipe-action-full")).to.equal(null);
+
+			l.remove();
+		});
+
+		it("Doesn't open a menu with a full swipe", function () {
+			const l = createList({end: [deleteAction, {icon: "more_vert", text: "More", menu: "row"}]});
+
+			swipe(rows(l)[0], 0);
+
+			expect(deleted.length).to.equal(0);
+			expect(l.swipeActions!.isOpen()).to.equal(true);
+
+			l.remove();
+		});
+	});
+
 	describe("click", () => {
 
 		it("Doesn't select or click the row after a swipe", function () {

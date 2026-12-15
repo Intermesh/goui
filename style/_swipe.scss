@@ -55,6 +55,39 @@
 		padding: 0 util.dp(8);
 	}
 
+	// the bar follows the row when it moves back, like after a swipe past the buttons that didn't run the action
+	&.swipe-animate .swipe-actions-bar {
+		transition: width .2s ease-out;
+	}
+
+	// the outermost button grows when the row moves further than the buttons are wide. Its content stays in the middle.
+	.goui-button.swipe-action-full {
+		flex-grow: 1;
+		justify-content: center;
+		transition: background-color .15s;
+	}
+
+	.goui-button.swipe-action:not(.swipe-action-full) {
+		max-width: util.dp(160);
+		overflow: hidden;
+		transition: max-width .15s, padding .15s, opacity .15s;
+	}
+
+	// past the full swipe distance releasing runs the outermost button, which covers the others
+	&.full {
+		.goui-button.swipe-action:not(.swipe-action-full) {
+			max-width: 0;
+			min-width: 0;
+			padding-left: 0;
+			padding-right: 0;
+			opacity: 0;
+		}
+
+		.goui-button.swipe-action-full {
+			background-color: color-mix(in srgb, currentColor 16%, transparent);
+		}
+	}
+
 	// a destructive action, like delete. Like "primary", it colors the text.
 	.goui-button.swipe-action.danger {
 		color: config.$colorError;
