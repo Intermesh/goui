@@ -1,0 +1,78 @@
+import {expect} from "chai";
+import {before, describe} from "mocha";
+import {autocompletechips, checkboxselectcolumn, column, root, store, table} from "../../../../script";
+
+const rightsList = (multiSelect: boolean) => table({
+	headers: false,
+	store: store({
+		data: [{id: "a", name: "A"}, {id: "b", name: "B"}]
+	}),
+	columns: [
+		checkboxselectcolumn(),
+		column({id: "name"})
+	],
+	rowSelectionConfig: {multiSelect}
+});
+
+describe('AutocompleteChips class', () => {
+
+	before(() => {
+		// jsdom doesn't scroll, selecting a row scrolls it into view
+		if(!HTMLElement.prototype.scrollIntoView) {
+			HTMLElement.prototype.scrollIntoView = () => {};
+		}
+	});
+
+	describe('Picking from the list', () => {
+
+		it('Fires change when a value is added in a multi select list', () => {
+			const list = rightsList(true);
+			const f = autocompletechips({list, value: ["a"]});
+			root.items.add(f);
+
+			const changes: any[] = [];
+			f.on("change", ({newValue}) => changes.push([...newValue]));
+
+			// The menu opens and selects the current value, the user ticks "b" and the menu closes
+			(f as any).menu.show();
+			list.rowSelection!.add(list.store.get(0)!);
+			list.rowSelection!.add(list.store.get(1)!);
+			(f as any).menu.hide();
+
+			expect(f.value).to.deep.equal(["a", "b"]);
+			expect(changes).to.deep.equal([["a", "b"]]);
+		});
+
+		it('Fires change when a value is added in a single select list', () => {
+			const list = rightsList(false);
+			const f = autocompletechips({list});
+			root.items.add(f);
+
+			const changes: any[] = [];
+			f.on("change", ({newValue}) => changes.push([...newValue]));
+
+			(f as any).menu.show();
+			list.rowSelection!.add(list.store.get(1)!);
+			list.fire("rowclick", {storeIndex: 1, ev: new MouseEvent("click")} as any);
+
+			expect(f.value).to.deep.equal(["b"]);
+			expect(changes).to.deep.equal([["b"]]);
+		});
+
+		it('Fires no change when nothing changed', () => {
+			const list = rightsList(true);
+			const f = autocompletechips({list, value: ["a"]});
+			root.items.add(f);
+
+			let changed = false;
+			f.on("change", () => changed = true);
+
+			(f as any).menu.show();
+			list.rowSelection!.add(list.store.get(0)!);
+			(f as any).menu.hide();
+
+			expect(f.value).to.deep.equal(["a"]);
+			expect(changed).to.be.false;
+		});
+	});
+});

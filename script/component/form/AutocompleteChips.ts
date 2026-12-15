@@ -235,7 +235,8 @@ export class AutocompleteChips<T extends List = List, EventMap extends Autocompl
 			return acc;
 		}, {});
 
-		const v = this.value || [];
+		// A copy, so the value setter sees a new array
+		const v = [...(this.value || [])];
 		const valueKeys = v.map(this.valueToKey.bind(this));
 		for(const key in patch) {
 			if(patch[key]) {
@@ -253,6 +254,7 @@ export class AutocompleteChips<T extends List = List, EventMap extends Autocompl
 
 
 	private addSelected() {
+		const oldValue = JSON.stringify(this.value || []);
 		const newValues = this.list.rowSelection!.getSelected().map((row) => {
 			return this.pickerRecordToValue(this, row.record as storeRecordType<listStoreType<T>>);
 		});
@@ -267,6 +269,12 @@ export class AutocompleteChips<T extends List = List, EventMap extends Autocompl
 		this.list.rowSelection!.clear();
 		this.editor.el.innerText = "";
 		this.list.store.clear();
+
+		// Clicking in the menu already moved the focus out of the field, so the change on blur won't see this
+		if(JSON.stringify(this.value || []) !== oldValue) {
+			this.fireChange();
+		}
+
 		this.focus();
 	}
 
