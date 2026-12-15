@@ -107,6 +107,13 @@ export class Window<EventMap extends WindowEventMap = WindowEventMap> extends Dr
 	public maximized = browser.isMobile()
 
 	/**
+	 * On a small device, like a phone, show the window as a sheet at the bottom of the screen instead of full screen. For
+	 * short dialogs, like {@link confirm} and {@link alert}: the buttons are within reach of the thumb. A tap next to the
+	 * sheet closes it, like on a phone. On a larger screen it is an ordinary window.
+	 */
+	public sheet = false;
+
+	/**
 	 * Enable tool to maximize window
 	 */
 	public maximizable = false
@@ -285,11 +292,16 @@ export class Window<EventMap extends WindowEventMap = WindowEventMap> extends Dr
 
 		this.resizeHandlePadder.appendChild(this.itemContainerEl);
 
-		if (this.maximized) {
+		// a sheet takes the bottom of a small screen instead
+		if (this.maximized && !this.sheet) {
 			this.maximize();
 		}
 
 		const el = super.internalRender();
+
+		if (this.sheet) {
+			el.classList.add("sheet");
+		}
 
 		this.on("drop", () => {
 			this.saveState();
@@ -479,7 +491,12 @@ export class Window<EventMap extends WindowEventMap = WindowEventMap> extends Dr
 		root.items.insert(-1, modalOverlay);
 
 		modalOverlay.el.addEventListener("click", () => {
-			this.focus();
+			if (this.isSheet()) {
+				// like on a phone, a tap next to the sheet closes it
+				this.internalClose(true);
+			} else {
+				this.focus();
+			}
 		});
 
 		return modalOverlay;
@@ -553,6 +570,13 @@ export class Window<EventMap extends WindowEventMap = WindowEventMap> extends Dr
 		this.el.style.left = (((window.innerWidth - this.el.offsetWidth) / 2)) + "px";
 
 		return this;
+	}
+
+	/**
+	 * True when the window shows as a sheet at the bottom of the screen: {@link sheet} is on and the device is small
+	 */
+	public isSheet() {
+		return this.sheet && browser.isSmallDevice();
 	}
 
 	/**
@@ -642,12 +666,16 @@ export class Window<EventMap extends WindowEventMap = WindowEventMap> extends Dr
 		}
 		
 		return new Promise((resolve) => {
-			win({
+			const w = win({
 				cls: "alert " + cls,
 				width: 600,
 				modal: true,
+				sheet: true,
 				title: title,
 				listeners: {
+					focus: ({target}) => {
+						target.findChild("ok")!.focus();
+					},
 					close: () => {
 						resolve();
 					}
@@ -657,8 +685,21 @@ export class Window<EventMap extends WindowEventMap = WindowEventMap> extends Dr
 					flex: 1,
 					cls: "body scroll",
 					html: text
-				})
-			).show();
+				}),
+
+				tbar({},
+					'->',
+					btn({
+						itemId: "ok",
+						text: t("Ok"),
+						cls: "filled primary",
+						handler: () => {
+							w.close();
+						}
+					})
+				)
+			);
+			w.show();
 		});
 	}
 
@@ -732,10 +773,17 @@ export class Window<EventMap extends WindowEventMap = WindowEventMap> extends Dr
 						modal: true,
 						title: title,
 						closable: false,
+						sheet: true,
 						width: 600,
 						listeners: {
 							focus: ({target}) => {
 								target.findChild("yes")!.focus();
+							},
+							close: ({byUser}) => {
+								// a tap next to the sheet
+								if(byUser) {
+									resolve(false);
+								}
 							}
 						}
 					},

@@ -66,6 +66,23 @@ class Browser {
 		return navigator.maxTouchPoints > 0 || (!!window.matchMedia && window.matchMedia("(any-pointer: coarse)").matches);
 	}
 
+	/**
+	 * The media query of a small device, like a phone. The breakpoint is the --breakpoint-small property of the
+	 * stylesheet, so the scripts and the stylesheet switch at the same width.
+	 */
+	public smallDeviceMedia() {
+		const breakpoint = getComputedStyle(document.documentElement).getPropertyValue("--breakpoint-small").trim();
+		// without the GOUI stylesheet, like in tests: the default of $breakpointSmall in _config.scss
+		return `(max-width: ${breakpoint || "576px"})`;
+	}
+
+	/**
+	 * True when the screen is as narrow as a phone, see {@link smallDeviceMedia}
+	 */
+	public isSmallDevice() {
+		return !!window.matchMedia && window.matchMedia(this.smallDeviceMedia()).matches;
+	}
+
 	private _isMobile:boolean|undefined;
 
 	/**

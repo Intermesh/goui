@@ -17,6 +17,7 @@ import {Config} from "../Observable.js";
 import {Sortable} from "../Sortable";
 import {btn, Button} from "../Button.js";
 import {t} from "../../Translate.js";
+import {browser} from "../../util/Browser.js";
 
 
 /**
@@ -319,13 +320,10 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 	}
 
 	/**
-	 * The media query of a small device. The breakpoint is the --breakpoint-small property of the stylesheet, so the
-	 * scripts and the stylesheet switch at the same width.
+	 * The media query of a small device, see {@link Browser.smallDeviceMedia}
 	 */
 	public static smallDeviceMedia() {
-		const breakpoint = getComputedStyle(document.documentElement).getPropertyValue("--breakpoint-small").trim();
-		// without the GOUI stylesheet, like in tests: the default of $breakpointSmall in _config.scss
-		return `(max-width: ${breakpoint || "576px"})`;
+		return browser.smallDeviceMedia();
 	}
 
 	private setCompactActive(active: boolean) {

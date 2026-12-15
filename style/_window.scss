@@ -114,15 +114,57 @@
 	}
 
 	@media only screen and (max-width: config.$breakpointSmall) {
-		top: 0 !important;
-		bottom: 0 !important;
-		left: 0 !important;
-		right: 0 !important;
-		border-radius: 0 !important;
-		border: 0 !important;
-		width: auto !important;
-		height: auto !important;
-		resize: none !important;
+		&:not(.sheet) {
+			top: 0 !important;
+			bottom: 0 !important;
+			left: 0 !important;
+			right: 0 !important;
+			border-radius: 0 !important;
+			border: 0 !important;
+			width: auto !important;
+			height: auto !important;
+			resize: none !important;
+		}
+
+		// A short dialog, like a confirm, at the bottom of the screen with the buttons within reach of the thumb. See
+		// Window.sheet.
+		&.sheet {
+			top: auto !important;
+			bottom: 0 !important;
+			left: 0 !important;
+			right: 0 !important;
+			width: auto !important;
+			height: auto !important;
+			max-height: 90vh;
+			max-height: 90dvh;
+			padding: 0;
+			animation: goui-sheet-in .2s ease-out;
+
+			> .resize-handle-padder {
+				min-height: 0;
+				border: 0;
+				border-radius: util.dp(16) util.dp(16) 0 0;
+				// clear of the home bar of a phone
+				padding-bottom: env(safe-area-inset-bottom);
+			}
+
+			// the buttons fill the width
+			.goui-toolbar:last-child:not(:only-child) {
+				padding: util.dp(8) util.dp(16) util.dp(16);
+				gap: util.dp(8);
+
+				> .toolbar-spacer {
+					display: none;
+				}
+
+				> .goui-button {
+					flex: 1;
+					justify-content: center;
+					padding-top: util.dp(14);
+					padding-bottom: util.dp(14);
+				}
+			}
+		}
 	}
 
 
@@ -225,6 +267,18 @@
 				word-wrap: break-word;
 			}
 		}
+	}
+}
+
+@keyframes goui-sheet-in {
+	from {
+		transform: translateY(100%);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.goui-window.sheet {
+		animation: none;
 	}
 }
 
