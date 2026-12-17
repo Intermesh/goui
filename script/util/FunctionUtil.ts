@@ -58,6 +58,30 @@ export class BufferedFunction<F extends (...args: any) => any> {
 }
 
 /**
+ * Function returned by {@link FunctionUtil.throttle}
+ *
+ * @category Utility
+ */
+export interface ThrottledFunction<F extends Func> {
+	(...args: Parameters<F>): void;
+
+	/**
+	 * Run the pending call now, if there is one
+	 */
+	flush(): void;
+
+	/**
+	 * Drop the pending call
+	 */
+	cancel(): void;
+
+	/**
+	 * Check if a call is waiting to run
+	 */
+	pending(): boolean;
+}
+
+/**
  * Function utilities
  *
  * @category Utility
@@ -76,6 +100,66 @@ export class FunctionUtil {
 		return function(this:any, ...args: Parameters<F>) {
 			return bf.buffer(args, this);
 		};
+	}
+
+	/**
+	 * Run the function after calls stop for `delay` milliseconds, but at least once every `maxWait` milliseconds
+	 * while calls keep coming.
+	 *
+	 * Unlike {@link buffer()}, a stream of calls without a pause, like typing, still runs the function regularly.
+	 * The function runs with the arguments of the last call.
+	 *
+	 * @example
+	 * ```
+	 * const save = FunctionUtil.throttle(1000, 5000, () => saveDraft());
+	 * el.addEventListener("input", () => save());
+	 * window.addEventListener("pagehide", () => save.flush());
+	 * ```
+	 *
+	 * @param delay Milliseconds without calls before the function runs
+	 * @param maxWait Maximum milliseconds between the first call and the run
+	 * @param fn Function to throttle
+	 */
+	public static throttle<F extends Func>(delay: number, maxWait: number, fn: F): ThrottledFunction<F> {
+		let timer: ReturnType<typeof setTimeout> | undefined,
+			maxTimer: ReturnType<typeof setTimeout> | undefined,
+			lastArgs: Parameters<F> | undefined,
+			lastScope: any;
+
+		const clear = () => {
+			clearTimeout(timer);
+			clearTimeout(maxTimer);
+			timer = maxTimer = undefined;
+		};
+
+		const run = () => {
+			clear();
+			if (!lastArgs) {
+				return;
+			}
+			const args = lastArgs, scope = lastScope;
+			lastArgs = lastScope = undefined;
+			fn.apply(scope, args);
+		};
+
+		const throttled = function (this: any, ...args: Parameters<F>) {
+			lastArgs = args;
+			lastScope = this;
+			clearTimeout(timer);
+			timer = setTimeout(run, delay);
+			if (maxTimer === undefined) {
+				maxTimer = setTimeout(run, maxWait);
+			}
+		} as ThrottledFunction<F>;
+
+		throttled.flush = run;
+		throttled.cancel = () => {
+			lastArgs = lastScope = undefined;
+			clear();
+		};
+		throttled.pending = () => lastArgs !== undefined;
+
+		return throttled;
 	}
 
 	/**
