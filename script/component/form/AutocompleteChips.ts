@@ -204,11 +204,17 @@ export class AutocompleteChips<T extends List = List, EventMap extends Autocompl
 	}
 
 	protected onEnter(ev: KeyboardEvent) {
-		if(!this.list.rowSelection!.getSelected().length) {
-			super.onEnter(ev);
+		const rowSelection = this.list.rowSelection!;
+		// Only a selection in the open menu is picked: after Escape the first row is still selected
+		if(!this.menu!.hidden && rowSelection.getSelected().length) {
+			ev.preventDefault();
+			if(!rowSelection.multiSelect) {
+				// A single select list selects the first row by itself, so hiding the menu doesn't add it, Enter does
+				this.addSelected();
+			}
+			// a multi select list adds its selection when the menu hides
 		} else {
-			//this.addSelected();
-			// do nothing on hide will add selection
+			super.onEnter(ev);
 		}
 
 		if(!this.menu!.hidden) {
