@@ -162,6 +162,25 @@ export class Sortable<Type extends Component> extends Observable<SortableEventMa
 		return Sortable._dropPin;
 	}
 
+	/**
+	 * The element that the dragged item will be dropped on. It has the classes "drag-over" and "on".
+	 */
+	private static dropOnEl: HTMLElement | undefined;
+
+	/**
+	 * Marks the element that the dragged item will be dropped on, and unmarks the previous one
+	 *
+	 * @param el The element, or undefined when the item won't be dropped on an element
+	 */
+	private static markDropOn(el: HTMLElement | undefined) {
+		if(Sortable.dropOnEl === el) {
+			return;
+		}
+		Sortable.dropOnEl?.classList.remove("drag-over", "on");
+		Sortable.dropOnEl = el;
+		el?.classList.add("drag-over", "on");
+	}
+
 	private static _dragImg: Component | undefined;
 
 	private static getDragImg() {
@@ -209,6 +228,7 @@ export class Sortable<Type extends Component> extends Observable<SortableEventMa
 			this.component.el.addEventListener("drop", this.onDrop)
 			this.component.el.addEventListener("dragend", this.onDragEnd)
 			this.component.el.addEventListener("dragover", this.onDragOver)
+			this.component.el.addEventListener("dragleave", this.onDragLeave)
 		}
 	}
 
@@ -222,6 +242,7 @@ export class Sortable<Type extends Component> extends Observable<SortableEventMa
 			this.component.el.removeEventListener("drop", this.onDrop)
 			this.component.el.removeEventListener("dragend", this.onDragEnd)
 			this.component.el.removeEventListener("dragover", this.onDragOver)
+			this.component.el.removeEventListener("dragleave", this.onDragLeave)
 		}
 	}
 
@@ -286,6 +307,13 @@ export class Sortable<Type extends Component> extends Observable<SortableEventMa
 		this.endDrag(e);
 	}
 
+	private onDragLeave = (e: DragEvent) => {
+		// leaving the component, not moving to one of its children
+		if(!e.relatedTarget || !this.component.el.contains(e.relatedTarget as Node)) {
+			Sortable.markDropOn(undefined);
+		}
+	}
+
 	private onDragOver = (e:  DragEvent) => {
 
 		if(!Sortable.dragData || Sortable.dragData.group != this.group) {
@@ -302,6 +330,7 @@ export class Sortable<Type extends Component> extends Observable<SortableEventMa
 		this.setIndex(e);
 
 		if(!this.dropAllowed()) {
+			Sortable.markDropOn(undefined);
 			return;
 		}
 
@@ -321,6 +350,7 @@ export class Sortable<Type extends Component> extends Observable<SortableEventMa
 				e.stopPropagation();
 				e.dataTransfer!.dropEffect = "move";
 				dropPin.hidden = false;
+				Sortable.markDropOn(undefined);
 
 				if(this.horizontal) {
 					dropPin.el.style.top = rect.y + "px";
@@ -335,10 +365,12 @@ export class Sortable<Type extends Component> extends Observable<SortableEventMa
 
 			case "on":
 				if(!this.dropOn) {
+					Sortable.markDropOn(undefined);
 					return;
 				}
 				e.dataTransfer!.dropEffect = "copy";
 				dropPin.hidden = true;
+				Sortable.markDropOn(Sortable.dragData.overEl);
 
 				e.preventDefault();
 				e.stopPropagation();
@@ -350,6 +382,7 @@ export class Sortable<Type extends Component> extends Observable<SortableEventMa
 				e.stopPropagation();
 				e.dataTransfer!.dropEffect = "move";
 				dropPin.hidden = false;
+				Sortable.markDropOn(undefined);
 
 				if(this.horizontal) {
 					dropPin.el.style.top = rect.y + "px";
@@ -471,6 +504,7 @@ export class Sortable<Type extends Component> extends Observable<SortableEventMa
 	private endDrag(ev:DragEvent) {
 
 		Sortable.getDropPin().hidden = true;
+		Sortable.markDropOn(undefined);
 
 		if(!Sortable.dragData || Sortable.dragData.group != this.group) {
 			// not our item
