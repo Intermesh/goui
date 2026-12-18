@@ -22,6 +22,27 @@ export class Translate {
 		this.defaultPkg = pkg;
 	}
 
+	/**
+	 * Run a function with a default module, like the code that creates the panel of a module
+	 *
+	 * Afterwards the default module that was set before is set again, also when the function throws. Only what the
+	 * function does synchronously uses the module.
+	 *
+	 * @param pkg The module package
+	 * @param module The module name
+	 * @param fn The function
+	 * @return What the function returns
+	 */
+	public withModule<T>(pkg: string, module: string, fn: () => T): T {
+		const pkgBefore = this.defaultPkg, moduleBefore = this.defaultModule;
+		this.setDefaultModule(pkg, module);
+		try {
+			return fn();
+		} finally {
+			this.setDefaultModule(pkgBefore, moduleBefore);
+		}
+	}
+
 	public load(lang: lang, pkg = "core", module = "core") {
 		if (!this.lang[pkg]) {
 			this.lang[pkg] = {};
