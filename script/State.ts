@@ -43,4 +43,24 @@ export class State {
 	setItem(id: string, state: Record<string, any>) {
 		localStorage.setItem(this.key(id), JSON.stringify(state));
 	}
+
+	removeItem(id: string) {
+		localStorage.removeItem(this.key(id));
+	}
+
+	/**
+	 * Get the ids of the stored items that start with the given text, for the current prefix only
+	 *
+	 * @param idPrefix Start of the id, for example "draft-"
+	 */
+	ids(idPrefix = ""): string[] {
+		const start = this.key(idPrefix), keyStart = this.key(""), ids: string[] = [];
+		for (let i = 0; i < localStorage.length; i++) {
+			const key = localStorage.key(i);
+			if (key !== null && key.startsWith(start)) {
+				ids.push(key.substring(keyStart.length));
+			}
+		}
+		return ids;
+	}
 }

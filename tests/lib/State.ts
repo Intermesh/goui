@@ -31,4 +31,24 @@ describe("State class", () => {
 		State.prefix = "12";
 		expect(State.get().hasItem("x")).to.equal(false);
 	});
+
+	it("Removes an item", () => {
+		State.prefix = "1";
+		State.get().setItem("grid", {a: 1});
+		State.get().removeItem("grid");
+		expect(State.get().hasItem("grid")).to.equal(false);
+	});
+
+	it("Lists the ids that start with a text for the current prefix only", () => {
+		State.prefix = "1";
+		State.get().setItem("draft-Note-1", {});
+		State.get().setItem("draft-Note-new", {});
+		State.get().setItem("grid", {});
+
+		State.prefix = "12";
+		State.get().setItem("draft-Note-2", {});
+
+		State.prefix = "1";
+		expect(State.get().ids("draft-").sort()).to.deep.equal(["draft-Note-1", "draft-Note-new"]);
+	});
 });

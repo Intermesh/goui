@@ -5,29 +5,37 @@ function pad(n: any): string {
 	return n.toString().padStart(2, "0");
 }
 
+/**
+ * "1 minute" or "5 minutes". The singular has its own text, as the word alone has another meaning in some languages,
+ * like "second".
+ */
+function unitText(count: number, one: string, many: string) {
+	return count === 1 ? one : count + " " + many;
+}
+
 function toText(dateInterval: DateInterval) {
 	const parts = [];
 
 	if(dateInterval.years) {
-		parts.push(dateInterval.years + " " + t("years"));
+		parts.push(unitText(dateInterval.years, t("1 year"), t("years")));
 	}
 	if(dateInterval.months) {
-		parts.push(dateInterval.months + " " + t("months"));
+		parts.push(unitText(dateInterval.months, t("1 month"), t("months")));
 	}
 	if(dateInterval.days) {
-		parts.push(dateInterval.days + " " + t("days"));
+		parts.push(unitText(dateInterval.days, t("1 day"), t("days")));
 	}
 
 	if(dateInterval.hours) {
-		parts.push(dateInterval.hours + " " + t("hours"));
+		parts.push(unitText(dateInterval.hours, t("1 hour"), t("hours")));
 	}
 
 	if(dateInterval.minutes) {
-		parts.push(dateInterval.minutes + " " + t("minutes"));
+		parts.push(unitText(dateInterval.minutes, t("1 minute"), t("minutes")));
 	}
 
 	if(dateInterval.seconds) {
-		parts.push(dateInterval.seconds + " " + t("seconds"));
+		parts.push(unitText(dateInterval.seconds, t("1 second"), t("seconds")));
 	}
 
 	let text = "";

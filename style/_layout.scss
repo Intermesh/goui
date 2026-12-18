@@ -41,6 +41,14 @@ html {
 	> * {
 		width:100%;
 	}
+
+	// Cards in a form, like in a detail panel, are spaced like the cards outside it. The margins of a card don't collapse
+	// in a flex container, so the space would be twice the margin plus the gap. align-content other than normal makes
+	// a block its own formatting context, where they don't collapse either.
+	&:has(> .card) {
+		display: block;
+		align-content: normal;
+	}
 }
 
 %hr {

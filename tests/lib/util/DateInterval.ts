@@ -79,4 +79,25 @@ describe('DateInterval class', () => {
 
 	});
 
+
+	describe("format('T')", () => {
+
+		it("Uses the singular for one", () => {
+			expect(DateInterval.createFromSeconds(60).format("T")).to.equal("in 1 minute");
+		});
+
+		it("Uses the plural for more than one", () => {
+			expect(DateInterval.createFromSeconds(180).format("T")).to.equal("in 3 minutes");
+		});
+
+		it("Combines units", () => {
+			expect(DateInterval.createFromSeconds(86400 + 3600 + 120).format("T")).to.equal("in 1 day, 1 hour and 2 minutes");
+		});
+
+		it("Says ago for an interval in the past", () => {
+			const i = DateInterval.createFromSeconds(3600);
+			i.invert = true;
+			expect(i.format("T")).to.equal("1 hour ago");
+		});
+	});
 });

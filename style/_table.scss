@@ -185,11 +185,10 @@
         }
       }
 
-      &.drag-over {
-        &.on {
-          background-color: config.$colorHover;
-        }
-			}
+      // the row that a dragged item will be dropped on. The row colour is painted by the cells, see tr.data.
+      &.data.drag-over.on {
+        --row-bg: color-mix(in srgb, #{config.$colorPrimary} 25%, transparent);
+      }
     }
   }
 
