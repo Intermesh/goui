@@ -3,10 +3,12 @@ import {describe} from "mocha";
 import {Component, dl, DLRecord, root} from "../../../script";
 
 /**
- * The tag and text of the items of a list
+ * The tag and text of the elements in the list, so the items are on the page too
  */
 function rendered(list: Component): string[] {
-	return [...list.items].map(item => item.el.tagName.toLowerCase() + ":" + item.text);
+	const items = [...list.items].map(item => item.el.tagName.toLowerCase() + ":" + item.text);
+	expect([...list.el.children]).to.deep.equal([...list.items].map(item => item.el), "The items are on the page");
+	return items;
 }
 
 describe("DescriptionList class", () => {

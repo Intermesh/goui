@@ -21,14 +21,6 @@ export class DescriptionList extends Component {
 
 	private _records?: DLRecord;
 
-	protected internalRender(): HTMLElement {
-		const el = super.internalRender();
-
-		this.renderList();
-
-		return el;
-	}
-
 	/**
 	 * Set the records to display
 	 *
