@@ -285,7 +285,7 @@ export class Button<EventMap extends ButtonEventMap= ButtonEventMap> extends Com
 		this._icon = icon;
 
 		// "more" icons already suggest a menu, so they get no caret (see _menu.scss)
-		this.el.classList.toggle("more-icon", icon === "more_vert" || icon === "more_horiz");
+		this.el.classList.toggle("more-icon", icon === "more_vert" || icon === "more_horiz" || icon === "apps");
 
 		if (this._icon != undefined || this._iconCls != undefined) {
 			this.el.classList.add("with-icon");

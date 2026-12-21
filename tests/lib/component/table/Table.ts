@@ -44,7 +44,7 @@ describe("Table class", () => {
 			});
 			root.items.add(t);
 
-			t.store.fire("beforeload", {append: false});
+			t.store.fire("beforeload", {append: false, reload: false});
 
 			const rows = t.el.querySelectorAll("tbody.goui-skeleton tr");
 			expect(rows.length).to.be.greaterThan(0);
@@ -307,7 +307,7 @@ describe("Table class", () => {
 			const {restore} = fakeMatchMedia(true);
 			const t = createTable({lines: ["name"]});
 
-			t.store.fire("beforeload", {append: false});
+			t.store.fire("beforeload", {append: false, reload: false});
 			expect(t.el.querySelector("tbody.goui-skeleton tr")!.querySelectorAll("td").length).to.equal(1);
 
 			t.remove();
@@ -344,7 +344,7 @@ describe("Table class", () => {
 			expect(asked.isCompact()).to.equal(true);
 			asked.remove();
 
-			const tr = tree({});
+			const tr = tree({nodeProvider: () => []});
 			root.items.add(tr);
 			expect(tr.isCompact()).to.equal(false);
 			tr.remove();
