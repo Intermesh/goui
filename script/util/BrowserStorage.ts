@@ -1,3 +1,5 @@
+import {IDBDatabase} from "fake-indexeddb";
+
 /**
  * Connection
  *
@@ -70,7 +72,7 @@ class Connection {
 		}
 
 		if (!this.conn) {
-			this.conn = await this.idbReady().then(() => {
+			this.conn = await this.idbReady().then(() : Promise<IDBDatabase> => {
 
 				return new Promise((resolve, reject) => {
 					const openreq = window.indexedDB.open(this.dbName);
@@ -100,7 +102,7 @@ class Connection {
 
 		}
 
-		return this.conn;
+		return this.conn!;
 
 	}
 
