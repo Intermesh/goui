@@ -422,7 +422,7 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 				}
 				if (c.compactWidth !== undefined) {
 					// the stylesheet has the default width
-					sideTd.style.width = c.compactWidth / 10 + "rem";
+					sideTd.style.width = sideTd.style.minWidth = c.compactWidth / 10 + "rem";
 				}
 				row.append(sideTd);
 				this.renderCell(c, record, sideTd, storeIndex);

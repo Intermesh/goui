@@ -217,6 +217,8 @@ describe("Table class", () => {
 			const sides = t.el.querySelectorAll<HTMLElement>("tr.data td.compact-side");
 			expect(sides.length).to.equal(2);
 			expect(sides[0].style.width).to.equal("6.4rem");
+			// the cell between the sides takes all the width, so the side needs a minimum too
+			expect(sides[0].style.minWidth).to.equal("6.4rem");
 			// without a compact width the stylesheet sets it, not the width of the column
 			expect(sides[1].style.width).to.equal("");
 

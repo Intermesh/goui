@@ -509,6 +509,9 @@
 .goui-table.compact-rows {
 	// Table.ts sets the width of the columns on the element
 	width: 100% !important;
+	// The headers and colgroup are hidden, so with a fixed layout the first row would set the widths. That's the heading
+	// of a group when the rows are grouped, which spans all columns: they would all get the same width.
+	table-layout: auto;
 
 	> thead, > colgroup, > tfoot {
 		display: none;
@@ -518,12 +521,17 @@
 	// row sets the widths.
 	tbody tr.data > td.compact-side {
 		width: util.dp(48);
+		// the cell between takes the rest
+		min-width: util.dp(48);
 		padding-left: 0;
 		padding-right: 0;
 		text-align: center;
 	}
 
 	tbody tr.data > td.compact-cell {
+		// all the width that the side cells leave, and no more for a long value, which is cut off with an ellipsis
+		width: 100%;
+		max-width: 0;
 		white-space: normal;
 		padding-top: util.dp(10);
 		padding-bottom: calc(#{util.dp(10)} + 1px);
