@@ -22,7 +22,7 @@ export class Translate {
 		this.defaultPkg = pkg;
 	}
 
-	public load(lang: lang, pkg = "core", module = "core") {
+	public load(lang: Record<string, string>, pkg = "core", module = "core") {
 		if (!this.lang[pkg]) {
 			this.lang[pkg] = {};
 		}

@@ -1,6 +1,6 @@
 import {expect} from "chai";
 import {after, before, describe} from "mocha";
-import {passwordfield, root} from "../../../../script";
+import {Button, passwordfield, root} from "../../../../script";
 
 describe('PasswordField class', () => {
 	describe("Generate password", () => {
@@ -26,7 +26,7 @@ describe('PasswordField class', () => {
 				generated = password;
 			});
 
-			const button = fld.buttons.find(b => b.icon == "magic_button")!;
+			const button = fld.buttons.find(b => (b as Button).icon == "magic_button")!;
 			button.el.click();
 			fld.remove();
 			return {generated, value: fld.value as string};
