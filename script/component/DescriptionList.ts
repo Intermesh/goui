@@ -54,14 +54,15 @@ export class DescriptionList extends Component {
 
 	private renderList() {
 		this.items.clear();
-		this.records.forEach((record) => {
+		// without changing the records, because they're rendered again when the list renders
+		this.records.forEach(([label, ...values]) => {
 
 			this.items.add(comp({
 				tagName: "dt",
-				text: <string>record.shift()
+				text: label
 			}));
 
-			record.forEach((r) => {
+			values.forEach((r) => {
 				const dd = comp({
 					tagName: "dd"
 				});
