@@ -271,9 +271,15 @@ export class DataSourceStore<
 	}
 
 
+	/**
+	 * Counts the loads, so the result of a load that a newer one replaced is dropped
+	 */
+	private loadRun = 0;
+
 	protected async internalLoad(append = false) {
 
 		this.cancelPostponedReload();
+		const run = ++this.loadRun;
 
 		const queryParams:QueryParams = structuredClone(this.queryParams);
 		queryParams.sort = this.sort;
@@ -310,6 +316,11 @@ export class DataSourceStore<
 		}
 
 		const records = await this.buildRecords(await this.fetchRelations(list, this.relations));
+		if (run !== this.loadRun) {
+			// a newer load, like a search with other text, started while the server was busy with this one. A search can
+			// take long, so this one may finish last.
+			return this.data;
+		}
 		this.loadData(records, append);
 		this.loadedState = state;
 

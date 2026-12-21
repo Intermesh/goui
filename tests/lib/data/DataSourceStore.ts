@@ -80,6 +80,29 @@ describe("DataSourceStore", () => {
 		lists.splice(0).forEach(l => l.remove());
 	});
 
+	describe("load", () => {
+		it("Drops the result of a load that a newer load replaced", async () => {
+			const ds = new MemoryDataSource();
+			ds.entities = [{id: "1"}, {id: "2"}, {id: "3"}];
+			// the first query is slow, the second fast
+			const delays = [30, 0];
+			(ds as any).internalQuery = async (params: QueryParams) => {
+				await new Promise(resolve => setTimeout(resolve, delays.shift()));
+				return {ids: params.filter.ids, queryState: "1"};
+			};
+			const store = datasourcestore({dataSource: ds});
+
+			store.setFilter("search", {ids: ["1", "2"]});
+			const slow = store.load();
+			store.setFilter("search", {ids: ["3"]});
+			await store.load();
+			await slow;
+
+			expect(store.data.map(r => r.id)).to.deep.equal(["3"]);
+			store.destroy();
+		});
+	});
+
 	describe("Change of the data source", () => {
 
 		it("Waits with the reload until a bound component is visible", async () => {
