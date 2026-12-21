@@ -170,15 +170,20 @@ menu.goui-dropdown {
 
 }
 
-button.goui-button.has-menu.with-text {
-	padding-right: util.dp(36);
+button.goui-button.has-menu:not(.more-icon) {
+	// the second selector outranks the icon-only padding in _button.scss
+	&, &.with-icon:not(.with-text) {
+		padding-right: util.dp(28);
+	}
 
 	&:after {
+		@extend %icon-glyph;
 		position: absolute;
-		//top: util.dp(12);
 		right: util.dp(8);
-		@extend %icon;
-		margin-right: 0;
+		height: 1.8rem;
+		width: 1.8rem;
+		line-height: 1.8rem;
+		font-size: 1.8rem;
 		content: "expand_more";
 		.goui-dropdown & {
 			content: "chevron_right";

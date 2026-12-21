@@ -25,7 +25,8 @@
 //	-webkit-font-smoothing: antialiased;
 //}
 
-%icon {
+// The icon glyph without the colour classes of %icon, for pseudo-elements whose element may carry such a class
+%icon-glyph {
 	font-family: 'Material Symbols Rounded';
 	font-weight: normal;
 	font-style: normal;
@@ -45,6 +46,10 @@
 
 	background-size: contain;
 	background-repeat: no-repeat;
+}
+
+%icon {
+	@extend %icon-glyph;
 
 	&.error {
 		color: config.$colorError;
