@@ -11,6 +11,16 @@ type renderFunc = (dd: Component) => void;
 
 export type DLRecord = [string, string | renderFunc, ...(string | renderFunc)[]][];
 
+/**
+ * A list of labels with their values
+ *
+ * The label is above its value. Set `cls: "horizontal"` for the label next to it, in a column of its own.
+ *
+ * @example
+ * ```
+ * dl({cls: "horizontal", records: [["From", "a@example.com"], ["To", "b@example.com", "c@example.com"]]})
+ * ```
+ */
 export class DescriptionList extends Component {
 
 	constructor() {

@@ -36,6 +36,28 @@ dl.goui-dl {
 			line-height:normal;
 		}
 	}
+
+	// The label next to the value instead of above it, with cls: "horizontal"
+	&.horizontal {
+		display: grid;
+		grid-template-columns: max-content 1fr;
+		gap: util.dp(4) util.dp(16);
+		margin: 0;
+
+		dt {
+			grid-column: 1;
+			margin: 0;
+			font-size: inherit;
+			color: config.$colorTextSecondary;
+		}
+
+		// more values of a label go under each other in the second column
+		dd {
+			grid-column: 2;
+			min-height: 0;
+			overflow-wrap: anywhere;
+		}
+	}
 }
 
 .masked {
