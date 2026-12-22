@@ -1,6 +1,6 @@
 import {expect} from "chai";
 import {describe} from "mocha";
-import {btn, column, comp, list, List, Menu, menu, menucolumn, root, store, SwipeActionsConfig, table} from "../../../script";
+import {btn, column, comp, list, List, Menu, menu, menucolumn, root, store, SwipeActions, SwipeActionsConfig, table} from "../../../script";
 
 let time = 1000;
 
@@ -44,6 +44,22 @@ function touchmove(el: Element, x: number, y = 0) {
 	Object.defineProperty(ev, "touches", {value: [{clientX: x, clientY: y}]});
 	el.dispatchEvent(ev);
 	return ev.defaultPrevented;
+}
+
+/**
+ * Dispatch a wheel event and return whether a listener prevented it
+ */
+function wheel(el: Element, deltaX: number, deltaY = 0) {
+	const ev = new (window as any).WheelEvent("wheel", {bubbles: true, cancelable: true, deltaX, deltaY});
+	el.dispatchEvent(ev);
+	return ev.defaultPrevented;
+}
+
+/**
+ * Wait until a swipe by scrolling ended
+ */
+function wheelEnd() {
+	return new Promise(resolve => setTimeout(resolve, SwipeActions.wheelEndDelay + 20));
 }
 
 function click(el: Element) {
@@ -272,6 +288,257 @@ describe("SwipeActions class", () => {
 			expect(l.swipeActions!.isOpen()).to.equal(true);
 
 			l.remove();
+		});
+	});
+
+	describe("wheel", () => {
+
+		const delay = SwipeActions.wheelEndDelay;
+
+		before(() => {
+			SwipeActions.wheelEndDelay = 10;
+		});
+
+		after(() => {
+			SwipeActions.wheelEndDelay = delay;
+		});
+
+		it("Reveals the end buttons when scrolling to the right", async function () {
+			const l = createList({end: [deleteAction]});
+			const row = rows(l)[1];
+
+			expect(wheel(row.querySelector(".name")!, 4)).to.equal(true);
+			expect(row.style.transform).to.equal("");
+
+			expect(wheel(row, 30)).to.equal(true);
+			expect(row.style.transform).to.equal("translateX(-34px)");
+			expect(wheel(row, 20)).to.equal(true);
+			expect(l.swipeActions!.isOpen()).to.equal(true);
+
+			await wheelEnd();
+
+			expect(l.swipeActions!.getOpenRow()).to.equal(row);
+			expect(row.style.transform).to.equal("translateX(-72px)");
+			expect(l.el.classList.contains("swiping")).to.equal(false);
+
+			l.remove();
+		});
+
+		it("Reveals the start buttons when scrolling to the left", async function () {
+			const l = createList({start: [{text: "Archive", handler: () => {}}], end: [deleteAction]});
+
+			wheel(rows(l)[0], -60);
+			await wheelEnd();
+
+			expect(l.el.querySelector(".swipe-actions-layer.start")).to.not.equal(null);
+			expect(rows(l)[0].style.transform).to.equal("translateX(72px)");
+
+			l.remove();
+		});
+
+		it("Snaps back after a short scroll", async function () {
+			const l = createList({end: [deleteAction]});
+
+			wheel(rows(l)[0], 20);
+			expect(l.swipeActions!.isOpen()).to.equal(true);
+			await wheelEnd();
+
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+			expect(rows(l)[0].style.transform).to.equal("translateX(0px)");
+
+			l.remove();
+		});
+
+		it("Runs the last end button when scrolling far to the right", async function () {
+			const l = createList({end: [deleteAction]});
+			const row = rows(l)[1];
+
+			// fingers don't slow down steadily
+			[20, 30, 28, 30, 25, 20, 22, 10].forEach(d => wheel(row, d));
+			expect(row.style.transform).to.equal("translateX(-185px)");
+			expect(l.el.querySelector(".swipe-actions-layer.full")).to.not.equal(null);
+			expect(deleted.length).to.equal(0);
+
+			await wheelEnd();
+
+			expect(deleted.length).to.equal(1);
+			expect(deleted[0].record.id).to.equal(2);
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+
+			l.remove();
+		});
+
+		it("Doesn't run a button when the scroll goes on after a flick, but opens the row", async function () {
+			const l = createList({end: [deleteAction]});
+			const row = rows(l)[0];
+
+			[8, 14].forEach(d => wheel(row, d));
+			// the scroll slows down steadily after the fingers lifted
+			for (let d = 20; d > 0; d -= 2) {
+				expect(wheel(row, d)).to.equal(true);
+			}
+			// 8 + 14 + 20 and the first three events that slow down
+			expect(row.style.transform).to.equal("translateX(-90px)");
+			expect(l.el.querySelector(".swipe-actions-layer.full")).to.equal(null);
+
+			await wheelEnd();
+
+			expect(deleted.length).to.equal(0);
+			expect(l.swipeActions!.isOpen()).to.equal(true);
+			expect(row.style.transform).to.equal("translateX(-72px)");
+
+			l.remove();
+		});
+
+		it("Opens the row by a flick that ends before half of the buttons", async function () {
+			const l = createList({end: [deleteAction]});
+			const row = rows(l)[0];
+
+			[4, 9, 8, 7, 6, 5, 4, 3, 2, 1].forEach(d => wheel(row, d));
+			expect(row.style.transform).to.equal("translateX(-34px)");
+
+			await wheelEnd();
+
+			expect(l.swipeActions!.isOpen()).to.equal(true);
+
+			l.remove();
+		});
+
+		it("Follows the fingers again when they turn after slowing down", async function () {
+			const l = createList({end: [deleteAction]});
+			const row = rows(l)[0];
+
+			[60, 50, 40, 6, 5, 4, 3, 2].forEach(d => wheel(row, d));
+			expect(row.style.transform).to.equal("translateX(-156px)");
+
+			wheel(row, -100);
+			expect(row.style.transform).to.equal("translateX(-56px)");
+
+			await wheelEnd();
+
+			expect(deleted.length).to.equal(0);
+			expect(l.swipeActions!.isOpen()).to.equal(true);
+
+			l.remove();
+		});
+
+		it("Stops at the buttons when fullSwipe is off", async function () {
+			const l = createList({end: [deleteAction], fullSwipe: false});
+			const row = rows(l)[0];
+
+			[50, 60, 50, 60, 50, 60].forEach(d => wheel(row, d));
+			expect(row.style.transform).to.equal("translateX(-72px)");
+
+			wheel(row, -20);
+			expect(row.style.transform).to.equal("translateX(-52px)");
+
+			await wheelEnd();
+
+			expect(deleted.length).to.equal(0);
+			expect(l.swipeActions!.isOpen()).to.equal(true);
+
+			l.remove();
+		});
+
+		it("Closes the open row when scrolling back", async function () {
+			const l = createList({end: [deleteAction]});
+			const row = rows(l)[0];
+			l.swipeActions!.open(0);
+
+			wheel(row, -60);
+			expect(row.style.transform).to.equal("translateX(-12px)");
+			await wheelEnd();
+
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+
+			l.remove();
+		});
+
+		it("Leaves a vertical scroll and a side without buttons to the browser", async function () {
+			const l = createList({end: [deleteAction]});
+			const row = rows(l)[0];
+
+			expect(wheel(row, 2, 30)).to.equal(false);
+			// the scroll drifts sideways
+			expect(wheel(row, 60, 0)).to.equal(false);
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+			await wheelEnd();
+
+			expect(wheel(row, -5)).to.equal(false);
+			expect(wheel(row, -60)).to.equal(false);
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+			await wheelEnd();
+
+			l.remove();
+		});
+
+		it("Only closes the open row when scrolling on another row", async function () {
+			const l = createList({end: [deleteAction]});
+			l.swipeActions!.open(0);
+
+			wheel(rows(l)[1], 60);
+
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+			await wheelEnd();
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+
+			l.remove();
+		});
+
+		it("Stops when a button closes the row while the scroll goes on", async function () {
+			const l = createList({end: [deleteAction]});
+			const row = rows(l)[0];
+
+			wheel(row, 80);
+			l.el.querySelector<HTMLElement>(".swipe-action")!.click();
+			expect(deleted.length).to.equal(1);
+
+			wheel(row, 80);
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+			await wheelEnd();
+
+			l.remove();
+		});
+
+		it("Doesn't swipe when wheel is off, disabled or pinching", function () {
+			const l = createList({end: [deleteAction], wheel: false});
+			const row = rows(l)[0];
+
+			expect(wheel(row, 60)).to.equal(false);
+
+			l.swipeActions!.wheel = true;
+			l.swipeActions!.disabled = true;
+			expect(wheel(row, 60)).to.equal(false);
+
+			l.swipeActions!.disabled = false;
+			const ev = new (window as any).WheelEvent("wheel", {bubbles: true, cancelable: true, deltaX: 60, ctrlKey: true});
+			row.dispatchEvent(ev);
+			expect(ev.defaultPrevented).to.equal(false);
+			expect(l.swipeActions!.isOpen()).to.equal(false);
+
+			l.remove();
+		});
+
+		it("Swipes a table row from its buttons, which are outside the table", async function () {
+			const container = comp();
+			root.items.add(container);
+			const t = table({
+				store: store(),
+				columns: [column({id: "name"})],
+				swipeActionsConfig: {end: [deleteAction]}
+			});
+			container.items.add(t);
+			t.store.loadData([{id: 1, name: "A"}], false);
+			const row = t.el.querySelector<HTMLElement>("tr.data")!;
+			t.swipeActions!.open(0);
+
+			expect(wheel(t.el.parentElement!.querySelector(".swipe-action")!, -80)).to.equal(true);
+			expect(row.style.transform).to.equal("translateX(0px)");
+			await wheelEnd();
+
+			expect(t.swipeActions!.isOpen()).to.equal(false);
+
+			container.remove();
 		});
 	});
 
