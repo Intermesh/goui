@@ -493,6 +493,30 @@ export class List<StoreType extends Store = Store, EventMapType extends ListEven
 		}
 	}
 
+	public onRecordUpdate(ev:StoreEventMap<any>['update']) {
+		this.refreshRow(ev.index);
+	}
+
+	/**
+	 * Render the row of a record again, after it changed in place. The other rows stay as they are, so the list doesn't
+	 * flicker or lose its scroll position.
+	 *
+	 * @param storeIndex The index of the record in the store
+	 */
+	public refreshRow(storeIndex: number) {
+		const old = this.getRowElements()[storeIndex];
+		const record = this.store.get(storeIndex);
+		if(!old || !record) {
+			return;
+		}
+		const row = this.renderRow(record, storeIndex);
+		const focused = old.contains(document.activeElement);
+		old.replaceWith(row);
+		if(focused) {
+			row.focus();
+		}
+	}
+
 	public onRecordRemove(ev:StoreEventMap<any>['remove']) {
 
 		let groupEl;
