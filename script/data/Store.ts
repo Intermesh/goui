@@ -33,6 +33,10 @@ export interface StoreComponent<StoreType extends Store = Store,RecordType exten
 	onStoreLoad: (ev:StoreEventMap<RecordType>['load'] & {target: StoreType}) => void;
 	onRecordRemove: (ev:StoreEventMap<RecordType>['remove'] & {target: StoreType}) => void;
   onRecordAdd: (ev:StoreEventMap<RecordType>['add'] & {target: StoreType}) => void
+	/**
+	 * Renders a record that changed in place again, see {@link Store.recordChanged()}
+	 */
+	onRecordUpdate?: (ev:StoreEventMap<RecordType>['update'] & {target: StoreType}) => void
 }
 
 
@@ -88,6 +92,20 @@ export interface StoreEventMap<RecordType extends StoreRecord = StoreRecord> ext
 		 * Whether the records were added to the store.
 		 */
 		reason: any
+	}
+
+	/**
+	 * Fires when a record changed in place, see {@link Store.recordChanged()}. The components render it again.
+	 */
+	update: {
+		/**
+		 * The record that changed
+		 */
+		item: RecordType,
+		/**
+		 * Its index in the store
+		 */
+		index: number
 	}
 }
 
@@ -179,6 +197,19 @@ export class Store<RecordType extends StoreRecord  = StoreRecord> extends Collec
 	}
 
 	/**
+	 * Tell the components that a record changed in place, so they render it again without loading the store. Changing the
+	 * properties of a record doesn't show by itself.
+	 *
+	 * @param record A record of this store
+	 */
+	public recordChanged(record: RecordType) {
+		const index = this.indexOf(record);
+		if(index > -1) {
+			this.fire("update", {item: record, index});
+		}
+	}
+
+	/**
 	 * Binds as component to this store so it can update when the store changes
 	 * @param comp
 	 */
@@ -191,6 +222,9 @@ export class Store<RecordType extends StoreRecord  = StoreRecord> extends Collec
 		this.on("beforeload", comp.onBeforeStoreLoad, {bind: comp});
 		this.on("load",comp.onStoreLoad, {bind: comp});
 		this.on("loadexception", comp.onStoreLoadException, {bind: comp})
+		if(comp.onRecordUpdate) {
+			this.on("update", comp.onRecordUpdate, {bind: comp});
+		}
 
 		comp.on("remove", () => {
 			this.unbindComponent(comp);
@@ -203,6 +237,9 @@ export class Store<RecordType extends StoreRecord  = StoreRecord> extends Collec
 		this.un("beforeload", comp.onBeforeStoreLoad);
 		this.un("load",comp.onStoreLoad);
 		this.un("loadexception", comp.onStoreLoadException);
+		if(comp.onRecordUpdate) {
+			this.un("update", comp.onRecordUpdate);
+		}
 
 		const i = this.components.indexOf(comp);
 		this.components.splice(i, 1);

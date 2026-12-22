@@ -33,8 +33,23 @@ export class TreeStore extends Store<TreeRecord> {
 		}
 	}
 
+	/**
+	 * Load the nodes again
+	 *
+	 * The nodes are loaded before the rows change, so the tree doesn't show without its children meanwhile. When the
+	 * nodes have the same IDs in the same places as before, the records stay: they get the new values and the rows of the
+	 * changed ones are rendered again (see {@link Store.recordChanged()}). Otherwise the records are replaced. Nodes
+	 * without an ID are always replaced.
+	 */
 	async reload() {
+		const records = await this.provideNodes();
+		const current = this.getArray().filter(r => !r.level);
+		if(current.length && TreeStore.sameStructure(current, records)) {
+			this.mergeNodes(current, records);
+			return this.getArray();
+		}
 
+		this.reloaded = records;
 		//remove children
 		this.filter(i => !i.level);
 		this.forEach(i => i.isExpanded = false);
@@ -42,14 +57,96 @@ export class TreeStore extends Store<TreeRecord> {
 		return super.reload();
 	}
 
+	/**
+	 * The nodes that {@link reload()} loaded already
+	 */
+	private reloaded?: TreeRecord[];
+
 	protected async internalLoad(append: boolean): Promise<TreeRecord[]> {
+		const records = this.reloaded ?? await this.provideNodes();
+		this.reloaded = undefined;
+		this.loadData(records, append);
+		return records;
+	}
+
+	/**
+	 * The root nodes, with the children of the expanded ones
+	 */
+	private async provideNodes(): Promise<TreeRecord[]> {
 		const records = await this.nodeProvider(undefined, this);
 		for(const record of records) {
 			await this.populateChildren(record);
 		}
-
-		this.loadData(records, append);
 		return records;
+	}
+
+	/**
+	 * The properties that the store keeps up to date itself, not the values of a node
+	 */
+	private static readonly TREE_PROPERTIES = ["children", "expanded", "isExpanded", "level"];
+
+	/**
+	 * Whether loaded nodes have the same IDs in the same places as the nodes of the store. Children that one of them
+	 * hasn't loaded don't count: the node isn't expanded then.
+	 */
+	private static sameStructure(nodes: TreeRecord[], fresh: TreeRecord[]): boolean {
+		return nodes.length === fresh.length && nodes.every((node, i) => {
+			const update = fresh[i];
+			if(node.id === undefined || node.id !== update.id) {
+				return false;
+			}
+			if(node.children === undefined || update.children === undefined) {
+				// an expanded node always has its children loaded again
+				return !node.isExpanded;
+			}
+			return TreeStore.sameStructure(node.children, update.children);
+		});
+	}
+
+	/**
+	 * Copy the values of loaded nodes into the nodes of the store, which have the same structure
+	 */
+	private mergeNodes(nodes: TreeRecord[], fresh: TreeRecord[]) {
+		nodes.forEach((node, i) => {
+			const update = fresh[i];
+			let changed = false;
+			for(const key of new Set([...Object.keys(node), ...Object.keys(update)])) {
+				if(TreeStore.TREE_PROPERTIES.includes(key) || TreeStore.equals(node[key], update[key])) {
+					continue;
+				}
+				if(key in update) {
+					node[key] = update[key];
+				} else {
+					delete node[key];
+				}
+				changed = true;
+			}
+
+			if(node.children && update.children) {
+				this.mergeNodes(node.children, update.children);
+			} else {
+				// loaded again when it's expanded
+				node.children = update.children;
+			}
+
+			if(changed) {
+				this.recordChanged(node);
+			}
+		});
+	}
+
+	private static equals(a: any, b: any): boolean {
+		if(a === b) {
+			return true;
+		}
+		if(typeof a !== "object" || typeof b !== "object" || a === null || b === null) {
+			return false;
+		}
+		try {
+			return JSON.stringify(a) === JSON.stringify(b);
+		} catch(e) {
+			return false;
+		}
 	}
 
 	private async populateChildren(record: TreeRecord) {
