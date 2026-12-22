@@ -1,5 +1,5 @@
 import {Table, TableColumn} from "./../table";
-import {createComponent} from ".././Component";
+import {ComponentState, createComponent} from ".././Component";
 import {Config} from "./../Observable.js";
 import {ListEventMap} from "../List";
 import {TreeStore} from "./TreeStore";
@@ -106,6 +106,27 @@ export class Tree<EventMap extends TreeEventMap = TreeEventMap> extends Table<Tr
 	}
 
 	/**
+	 * The state has the expanded nodes as well, so they're expanded again when the page loads
+	 */
+	protected buildState(): ComponentState {
+		return {...super.buildState(), expanded: this.store.expandedIds};
+	}
+
+	protected restoreState(state: ComponentState) {
+		super.restoreState(state);
+		if (!Array.isArray(state?.expanded)) {
+			return;
+		}
+		this.store.expandedIds = state.expanded;
+		// nodes that were loaded before the state
+		for (const record of this.store.getArray()) {
+			if (record.id !== undefined && state.expanded.includes(record.id) && !record.isExpanded) {
+				void this.expand(record);
+			}
+		}
+	}
+
+	/**
 	 * Expand a tree node
 	 *
 	 * @param record
@@ -138,6 +159,7 @@ export class Tree<EventMap extends TreeEventMap = TreeEventMap> extends Table<Tr
 		await this.store.expand(record);
 		node.classList.add("expanded");
 		this.fire("expand", {record, storeIndex});
+		this.saveState();
 
 	}
 
@@ -151,6 +173,7 @@ export class Tree<EventMap extends TreeEventMap = TreeEventMap> extends Table<Tr
 		node.classList.remove("expanded");
 
 		this.fire("collapse", {record, storeIndex});
+		this.saveState();
 	}
 
 	/**
