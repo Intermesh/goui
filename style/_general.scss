@@ -473,3 +473,7 @@ aside.goui-cardmenu.goui-toolbar {
 //		}
 //	}
 //}
+// See DraggableComponent: while dragging, an iframe must not take the mouse events from the document
+body.goui-dragging iframe {
+	pointer-events: none;
+}

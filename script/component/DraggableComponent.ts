@@ -243,9 +243,14 @@ export class DraggableComponent<EventMap extends DraggableComponentEventMap = Dr
 			this.onDrag(e);
 		});
 
+		// An iframe gets the mouse events while the pointer is over it, so the document would lose the drag. The class
+		// turns them off in iframes until the drop.
+		document.body.classList.add("goui-dragging");
+
 		document.addEventListener('mousemove', onDrag);
 		document.addEventListener('mouseup', (e) => {
 			document.removeEventListener('mousemove', onDrag);
+			document.body.classList.remove("goui-dragging");
 
 			this.fire("drop", {dragData: this.dragData!, ev: e});
 
