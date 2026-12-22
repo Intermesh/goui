@@ -82,6 +82,12 @@ export interface SwipeActionsConfig<RecordType = any> {
 	 * action with a menu doesn't run by a full swipe. On by default.
 	 */
 	fullSwipe?: boolean;
+
+	/**
+	 * Swipe with a horizontal scroll too, like one finger on a Magic Mouse or two fingers on a trackpad. The scroll goes
+	 * on after the fingers lift: that part doesn't move the row, so it can't run a button by a full swipe. On by default.
+	 */
+	wheel?: boolean;
 }
 
 type Side = "start" | "end";
@@ -99,6 +105,28 @@ interface Gesture {
 	velocity: number;
 	/** undefined while the movement is too small to tell a swipe from a scroll */
 	swiping?: boolean;
+}
+
+/**
+ * A swipe by horizontal scrolling. The browser doesn't tell when it ends, so it ends when no wheel event came for
+ * {@link SwipeActions.wheelEndDelay}.
+ */
+interface WheelGesture {
+	row?: HTMLElement;
+	/** offset of the row when the gesture started, the row may be open already */
+	startOffset: number;
+	/** movement of the row in px since the start, positive is to the right */
+	dx: number;
+	dy: number;
+	/** undefined while the movement is too small to tell a swipe from a scroll, false for a scroll */
+	swiping?: boolean;
+	timeout?: ReturnType<typeof setTimeout>;
+	/** horizontal movement of the last event in px */
+	last: number;
+	/** number of events that moved less than the one before, without one that moved more */
+	drops: number;
+	/** direction of a fast scroll that went on after the fingers lifted: 1 is to the right, 0 is none */
+	flick: number;
 }
 
 interface Revealed {
@@ -128,6 +156,9 @@ interface Revealed {
  *
  * The buttons are in a layer behind the row, which moves aside. The layer is a sibling of the rows, so it doesn't
  * change the markup of a row.
+ *
+ * A horizontal scroll swipes too, like one finger on a Magic Mouse or two fingers on a trackpad. See
+ * {@link SwipeActionsConfig.wheel}.
  *
  * Vertical scrolling stays native: the list gets `touch-action: pan-y pinch-zoom`. This disables horizontal panning
  * on the list, so a table that is wider than the screen can't scroll horizontally by touch.
@@ -171,7 +202,26 @@ export class SwipeActions {
 	 */
 	public static fullSwipeMinDistance = 48;
 
+	/**
+	 * Time in ms without wheel events after which a swipe by scrolling ends
+	 */
+	public static wheelEndDelay = 120;
+
+	/**
+	 * Number of wheel events in a row that each move less than the one before, from which the scroll counts as going on
+	 * by itself after the fingers lifted. The browser doesn't tell, but that scroll slows down steadily and fingers
+	 * don't. It doesn't move the row until an event moves more again or the direction turns.
+	 */
+	public static wheelMomentumEvents = 4;
+
+	/**
+	 * Movement in px of a wheel event from which a scroll that goes on by itself is a flick, which opens or closes the
+	 * row like a flick of a finger does
+	 */
+	public static wheelFlickDelta = 4;
+
 	private gesture?: Gesture;
+	private wheelGesture?: WheelGesture;
 	private revealed?: Revealed;
 	private closeTimeout?: ReturnType<typeof setTimeout>;
 
@@ -179,6 +229,7 @@ export class SwipeActions {
 	public end?: SwipeActionList;
 	public mouse = false;
 	public fullSwipe = true;
+	public wheel = true;
 
 	/**
 	 * The menu of a swipe action while it shows. It closes itself on a click outside it.
@@ -226,6 +277,8 @@ export class SwipeActions {
 		// Safari on iOS ignores preventDefault() on pointer events. Without this a swipe to the right is the back gesture
 		// of the browser, which cancels the swipe.
 		el.addEventListener("touchmove", ev => this.onTouchMove(ev), {passive: false});
+		// not passive: a horizontal scroll is the back gesture of the browser on a Mac too
+		el.addEventListener("wheel", this.onWheel, {passive: false});
 
 		list.store.on("beforeload", this.onStoreChange);
 		list.store.on("add", this.onStoreChange);
@@ -234,6 +287,8 @@ export class SwipeActions {
 
 		list.on("remove", () => {
 			this.close(false);
+			clearTimeout(this.wheelGesture?.timeout);
+			this.wheelGesture = undefined;
 			this.stopSuppressClick();
 			list.store.un("beforeload", this.onStoreChange);
 			list.store.un("add", this.onStoreChange);
@@ -314,6 +369,10 @@ export class SwipeActions {
 		}
 		this.revealed = undefined;
 		this.gesture = undefined;
+		if(this.wheelGesture) {
+			// the scroll may go on after the row closed, like after a click on a button
+			this.wheelGesture.swiping = false;
+		}
 		this.listenToDocument(false);
 
 		if(this.openMenu) {
@@ -476,6 +535,10 @@ export class SwipeActions {
 		// before the rows in the DOM, so the moved row, which has a transform, paints on top of it
 		const container = this.list.el.tagName == "TABLE" ? this.list.el.parentElement! : this.list.el;
 		container.prepend(layer);
+		if(container != this.list.el) {
+			// the buttons of a table are outside the element with the wheel listener
+			layer.addEventListener("wheel", this.onWheel, {passive: false});
+		}
 		this.positionLayer(layer, row);
 
 		const width = bar.offsetWidth || buttons.length * SwipeActions.fallbackActionWidth;
@@ -788,7 +851,143 @@ export class SwipeActions {
 			return false;
 		}
 		const horizontal = Math.abs(dx) > Math.abs(dy) * 1.5;
-		return horizontal && (!!this.revealed || this.getActions(this.sideOf(dx), row).length > 0);
+		return horizontal && this.canSwipe(dx, row);
+	}
+
+	/**
+	 * True when the row is open or has buttons on the side a movement reveals
+	 */
+	private canSwipe(dx: number, row: HTMLElement) {
+		return !!this.revealed || this.getActions(this.sideOf(dx), row).length > 0;
+	}
+
+	/**
+	 * Swipes the row with a horizontal scroll, like one finger on a Magic Mouse or two fingers on a trackpad
+	 */
+	private readonly onWheel = (ev: WheelEvent) => {
+		// ctrl is a pinch on a trackpad
+		if(!this.wheel || this._disabled || this.gesture || ev.ctrlKey || this.inSelectMode()) {
+			return;
+		}
+
+		const w = this.wheelGesture ??= this.startWheel(ev.target as HTMLElement);
+		clearTimeout(w.timeout);
+		w.timeout = setTimeout(() => this.endWheel(), SwipeActions.wheelEndDelay);
+
+		if(!w.row || w.swiping === false) {
+			return;
+		}
+
+		// lines instead of px, like a mouse with a tilt wheel in Firefox
+		const scale = ev.deltaMode == 0 ? 1 : 16;
+		// the row moves like the content of a scroll: scrolling to the right moves it to the left
+		const d = -ev.deltaX * scale;
+		const momentum = this.isMomentum(w, d);
+		if(!momentum) {
+			w.dx += d;
+			w.dy -= ev.deltaY * scale;
+		}
+
+		if(w.swiping === undefined) {
+			if(Math.abs(w.dx) < SwipeActions.threshold && Math.abs(w.dy) < SwipeActions.threshold) {
+				// the browser decides at the first events if it navigates back
+				if(Math.abs(w.dx) > Math.abs(w.dy) && this.canSwipe(w.dx, w.row)) {
+					ev.preventDefault();
+				}
+				return;
+			}
+			if(!this.isSwipe(w.dx, w.dy, w.row)) {
+				// a scroll, or a swipe to a side without buttons
+				w.swiping = false;
+				return;
+			}
+			w.swiping = true;
+			this.list.el.classList.add("swiping");
+		}
+
+		ev.preventDefault();
+		if(momentum) {
+			return;
+		}
+
+		let offset = w.startOffset + w.dx;
+		const r = offset == 0 ? this.revealed : this.reveal(w.row, this.sideOf(offset));
+		if(!r) {
+			// no buttons on this side
+			offset = 0;
+			if(this.revealed) {
+				this.moveTo(this.revealed, 0, false);
+			}
+		} else {
+			if(r.fullIndex === undefined) {
+				// not further than the buttons, unless a full swipe can run the outermost button
+				offset = Math.sign(offset) * Math.min(Math.abs(offset), r.width);
+			}
+			this.moveTo(r, offset, false);
+		}
+		// scrolling back moves the row at once
+		w.dx = offset - w.startOffset;
+	}
+
+	/**
+	 * True when a wheel event is of a scroll that goes on by itself after the fingers lifted, see
+	 * {@link wheelMomentumEvents}
+	 *
+	 * @param w
+	 * @param d Horizontal movement of the event in px
+	 */
+	private isMomentum(w: WheelGesture, d: number) {
+		if(d == 0) {
+			return w.drops >= SwipeActions.wheelMomentumEvents;
+		}
+		const abs = Math.abs(d), last = Math.abs(w.last);
+		if(Math.sign(d) != Math.sign(w.last) || abs > last) {
+			w.drops = 0;
+			w.flick = 0;
+		} else if(abs < last) {
+			w.drops++;
+			if(w.drops == SwipeActions.wheelMomentumEvents && abs >= SwipeActions.wheelFlickDelta) {
+				w.flick = Math.sign(d);
+			}
+		}
+		w.last = d;
+		return w.drops >= SwipeActions.wheelMomentumEvents;
+	}
+
+	private startWheel(target: HTMLElement): WheelGesture {
+		const w: WheelGesture = {startOffset: 0, dx: 0, dy: 0, last: 0, drops: 0, flick: 0};
+
+		const row = this.revealed?.layer.contains(target) ? this.revealed.row : target.closest<HTMLElement>(".data");
+		if(!row || !this.list.el.contains(row)) {
+			return w;
+		}
+		if(this.revealed && this.revealed.row != row) {
+			// a swipe on another row only closes the open one, like a tap does
+			this.close();
+			return w;
+		}
+
+		this.finishClose();
+		this.rtl = getComputedStyle(this.list.el).direction == "rtl";
+		w.row = row;
+		w.startOffset = this.revealed?.offset ?? 0;
+		return w;
+	}
+
+	private endWheel() {
+		const w = this.wheelGesture;
+		this.wheelGesture = undefined;
+		if(!w?.swiping) {
+			return;
+		}
+		this.list.el.classList.remove("swiping");
+
+		const r = this.revealed;
+		if(r?.full && r.fullIndex !== undefined) {
+			this.run(r.actions[r.fullIndex], r.buttons[r.fullIndex], r.row);
+			return;
+		}
+		this.settle(w.flick);
 	}
 
 	private onTouchMove(ev: TouchEvent) {
