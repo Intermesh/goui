@@ -614,7 +614,9 @@ export class Window<EventMap extends WindowEventMap = WindowEventMap> extends Dr
 	/**
 	 * Display an error message
 	 *
-	 * @param msg - The error message to be displayed.
+	 * The message is shown as text, so it can have names and other input of users in it. Line breaks are kept.
+	 *
+	 * @param msg - The error message to be displayed: a text, a JavaScript error or a JMAP error
 	 * @return Promise<void> - A promise that resolves when the alert window is closed
 	 */
 	public static error(msg:any) {
@@ -623,9 +625,10 @@ export class Window<EventMap extends WindowEventMap = WindowEventMap> extends Dr
 
 		msg = this.prepareErrorMessage(msg);
 
-		msg = `<i class="icon">error</i><div class="text">${msg}</div>`;
-
-		return Window.alert(msg, t("Error") + " - " + (new DateTime).format("Y-m-d H:i:s"), "error");
+		return Window.showMessage(t("Error") + " - " + (new DateTime).format("Y-m-d H:i:s"), "error",
+			comp({tagName: "i", cls: "icon", text: "error"}),
+			comp({cls: "text", text: msg})
+		);
 	}
 
 
@@ -653,6 +656,8 @@ export class Window<EventMap extends WindowEventMap = WindowEventMap> extends Dr
 	/**
 	 * Show modal alert window
 	 *
+	 * The message is shown as text, so it can have names and other input of users in it. Line breaks are kept.
+	 *
 	 * @param text - The alert message or an object with a 'message' property
 	 * @param [title="Alert"] - The title of the alert window
 	 * @param cls Window CSS class to add
@@ -664,10 +669,17 @@ export class Window<EventMap extends WindowEventMap = WindowEventMap> extends Dr
 			console.error(text);
 			text = text.message;
 		}
-		
+
+		return Window.showMessage(title, cls, comp({text: text === undefined || text === null ? "" : text + ""}));
+	}
+
+	/**
+	 * Show modal window with an "Ok" button
+	 */
+	private static showMessage(title: string, cls: string | undefined, ...body: Component[]): Promise<void> {
 		return new Promise((resolve) => {
 			const w = win({
-				cls: "alert " + cls,
+				cls: "alert " + (cls ?? ""),
 				width: 600,
 				modal: true,
 				sheet: true,
@@ -683,9 +695,8 @@ export class Window<EventMap extends WindowEventMap = WindowEventMap> extends Dr
 			},
 				comp({
 					flex: 1,
-					cls: "body scroll",
-					html: text
-				}),
+					cls: "body scroll"
+				}, ...body),
 
 				tbar({},
 					'->',
@@ -709,7 +720,7 @@ export class Window<EventMap extends WindowEventMap = WindowEventMap> extends Dr
 	 *
 	 * @param {PromptConfig} cfg - The configuration object for the prompt dialog. Contains the following properties:
 	 *   - `title` {string}: The title of the prompt dialog. Defaults to "Please enter".
-	 *   - `text` {string}: Optional descriptive text to display above the input field. Defaults to an empty string.
+	 *   - `text` {string}: Optional descriptive text to display above the input field, not HTML. Defaults to an empty string.
 	 *   - `defaultValue` {string}: The default value for the input field. Defaults to an empty string.
 	 *   - `fieldType` {string}: The type of the input field (e.g., "text", "password"). Defaults to "text".
 	 *   - `inputLabel` {string}: The label for the input field.
@@ -746,7 +757,7 @@ export class Window<EventMap extends WindowEventMap = WindowEventMap> extends Dr
 					}
 				},
 					fieldset({flex: 1},
-						comp({tagName: "p",html: cfg.text,hidden: !cfg.text}),
+						comp({tagName: "p", text: cfg.text, hidden: !cfg.text}),
 						txt
 					),
 					tbar({},
@@ -761,6 +772,9 @@ export class Window<EventMap extends WindowEventMap = WindowEventMap> extends Dr
 
 	/**
 	 * Asks the user for confirmation.
+	 *
+	 * The question is shown as text, so it can have names and other input of users in it. Line breaks are kept.
+	 *
 	 * @param {string} text - The text to display in the confirmation dialog.
 	 * @param {string} [title=t("Please confirm")] - The title of the confirmation dialog.
 	 * @return {Promise<boolean>} - A promise that resolves to `true` if the user confirms, or `false` if the user cancels.
@@ -790,7 +804,7 @@ export class Window<EventMap extends WindowEventMap = WindowEventMap> extends Dr
 
 					comp({
 						cls: "pad",
-						html: text
+						text: text
 					}),
 
 					tbar({},
