@@ -154,6 +154,29 @@
 		@extend .z4;
 	}
 }
+// See fab() in Button.ts: the main action of a view, floating at the bottom right of the nearest positioned container
+.goui.fab {
+	position: absolute;
+	right: util.dp(16);
+	// above the home indicator of a phone
+	bottom: calc(#{util.dp(16)} + env(safe-area-inset-bottom, 0px));
+	z-index: 10;
+	width: util.dp(56);
+	height: util.dp(56);
+	padding: 0;
+	justify-content: center;
+	border-radius: util.dp(16);
+	@extend .z6;
+
+	&:hover {
+		@extend .z8;
+	}
+
+	&:active {
+		@extend .z12;
+	}
+}
+
 .goui.group {
 	position: relative;
 	display:flex;

@@ -362,3 +362,21 @@ export class Button<EventMap extends ButtonEventMap= ButtonEventMap> extends Com
  */
 export const btn = (config?: Config<Button>) => createComponent(new Button(), config);
 
+/**
+ * A floating action button: the main action of a view, like "New message", as a round button at the bottom right of
+ * the nearest positioned container. Give the container `position: relative` (or another position) and add the button
+ * as its last item. Only shown on small devices (class "for-small-device"), unless cls is given: cls replaces that
+ * class, so `cls: ""` shows it everywhere.
+ *
+ * ```
+ * comp({cls: "vbox"}, list, fab({icon: "edit", title: t("New message"), handler: () => compose()}))
+ * ```
+ *
+ * @link https://m3.material.io/components/floating-action-button
+ * @param config With an icon, and a title for screen readers and the tooltip
+ */
+export const fab = (config?: Config<Button>) => createComponent(new Button(), {
+	...config,
+	cls: "fab filled primary " + (config?.cls ?? "for-small-device")
+});
+
