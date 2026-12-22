@@ -38,7 +38,8 @@ menu.goui-dropdown {
 	min-width: $menuWidth;
 	border: config.$borderWidth solid config.$colorLine;
 	border-radius: util.dp(8);
-	//background-color: config.$surfaceLayer;
+	// The blur alone leaves the items unreadable on some backgrounds, like a white email in the dark theme
+	background-color: config.$surfaceLayer;
 	backdrop-filter: blur(40px);
 	-webkit-backdrop-filter: blur(40px);
 	padding: util.dp(6);
