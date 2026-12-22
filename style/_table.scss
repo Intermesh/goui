@@ -98,14 +98,33 @@
     }
   }
 
+  // the sticky headings of groups stay below the sticky headers: the line height of a header plus its padding. In
+  // compact rows the headers are hidden.
+  &.has-headers:not(.compact-rows) tbody tr.group {
+    top: calc(#{config.$baseLineHeight} + 2 * #{util.dp(8)});
+  }
+
   tbody {
     tr {
       position: relative;
       border-bottom: 1px solid config.$colorDivider;
 
       &.group {
+				position: sticky;
+				top: 0;
+				z-index: 2;
+				// opaque, like a sticky cell: the rows scroll under the heading
+				--row-bg: var(--table-surface, #{config.$surfaceMid});
+
+
         color: config.$colorTextSecondary;
 				font-size: util.sp(14);
+				th {
+					background-color: var(--row-bg, transparent);
+					border-radius: config.$borderRadius;
+					padding-top: 1.2rem;
+					padding-bottom: 0;
+				}
       }
 
       &.data {
@@ -196,7 +215,7 @@
 
     position: sticky;
     top: 0;
-    z-index: 2;
+    z-index: 3;
 		inset-block-start: 0;
 
     tr {

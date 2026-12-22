@@ -1172,6 +1172,8 @@ export class Table<StoreType extends Store = Store, EventMap extends ListEventMa
 
 		thead.appendChild(this.headersRow);
 		this.el!.appendChild(thead);
+		// the sticky headings of groups stay below the headers
+		this.el.classList.add("has-headers");
 
 		if(!this.fit) {
 			this.el.style.width = (tableWidth / 10) + "rem";

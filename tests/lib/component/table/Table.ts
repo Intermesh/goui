@@ -180,6 +180,20 @@ describe("Table class", () => {
 		});
 	});
 
+	describe("headers", () => {
+		it("Marks a table with headers, for the sticky headings of groups", () => {
+			const t = table({store: store(), columns: [column({id: "name", header: "Name"})]});
+			t.render(document.body);
+			expect(t.el.classList.contains("has-headers")).to.equal(true);
+			t.remove();
+
+			const without = table({store: store(), headers: false, columns: [column({id: "name"})]});
+			without.render(document.body);
+			expect(without.el.classList.contains("has-headers")).to.equal(false);
+			without.remove();
+		});
+	});
+
 	describe("compact", () => {
 
 		const records = [{name: "Alpha", email: "a@example.com", modifiedAt: null}, {name: "Beta", email: "b@example.com", modifiedAt: null}];
