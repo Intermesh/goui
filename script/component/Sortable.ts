@@ -299,12 +299,14 @@ export class Sortable<Type extends Component> extends Observable<SortableEventMa
 
 	private onDrop = (e:  DragEvent)=> {
 		e.preventDefault();
-		this.endDrag(e);
+		this.endDrag(e, true);
 	}
 
 	private onDragEnd = (e:  DragEvent)=> {
 		e.preventDefault();
-		this.endDrag(e);
+		// A drop fires first and clears the drag data. So when it's still there the drag was cancelled, with escape or by
+		// releasing it where it can't be dropped.
+		this.endDrag(e, false);
 	}
 
 	private onDragLeave = (e: DragEvent) => {
@@ -501,7 +503,11 @@ export class Sortable<Type extends Component> extends Observable<SortableEventMa
 		return this._gap;
 	}
 
-	private endDrag(ev:DragEvent) {
+	/**
+	 * @param ev
+	 * @param dropped False when the drag was cancelled, so nothing is sorted
+	 */
+	private endDrag(ev:DragEvent, dropped: boolean) {
 
 		Sortable.getDropPin().hidden = true;
 		Sortable.markDropOn(undefined);
@@ -521,7 +527,7 @@ export class Sortable<Type extends Component> extends Observable<SortableEventMa
 
 		root.el.cls("-dragging");
 
-		if((!this.dropOn && !this.dropBetween) || !this.dropAllowed()) {
+		if(!dropped || (!this.dropOn && !this.dropBetween) || !this.dropAllowed()) {
 			Sortable.dragData.dragSrc = undefined;
 			this.fire("dragend", {ev, dragData: Sortable.dragData});
 			Sortable.dragData = undefined;

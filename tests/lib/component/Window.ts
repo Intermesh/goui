@@ -114,4 +114,71 @@ describe("Window class", () => {
 			expect(el.isConnected).to.equal(false);
 		});
 	});
+
+	/**
+	 * The messages can have names in them that other users chose
+	 */
+	describe("messages", () => {
+		const html = 'a <img src="x" class="injected"> & b';
+		// jsdom has no innerText: Component.text sets it as a plain property then
+		const native = "innerText" in HTMLElement.prototype;
+
+		before(() => {
+			if (!native) {
+				Object.defineProperty(HTMLElement.prototype, "innerText", {
+					configurable: true,
+					get() { return this.textContent; },
+					set(text) { this.textContent = text; }
+				});
+			}
+		});
+
+		after(() => {
+			if (!native) {
+				delete (HTMLElement.prototype as any).innerText;
+			}
+		});
+
+		const click = (itemId: string) => windowEl().querySelectorAll<HTMLElement>("button").forEach(b => {
+			if (b.textContent!.trim().toLowerCase() === itemId) {
+				b.click();
+			}
+		});
+		const expectText = () => {
+			expect(windowEl().querySelector(".injected")).to.equal(null);
+			expect(windowEl().textContent).to.contain(html);
+		};
+
+		it("error() shows text, not HTML", async () => {
+			for (const error of [html, new Error(html), {description: html}, {type: "invalidProperties", validationErrors: {name: {description: html}}}]) {
+				const promise = Window.error(error);
+				expectText();
+				expect(windowEl().querySelector(".body > i.icon")!.textContent).to.equal("error");
+				expect(windowEl().querySelector(".body > .text")!.textContent).to.equal(html);
+				click("ok");
+				await promise;
+			}
+		});
+
+		it("alert() shows text, not HTML", async () => {
+			const promise = Window.alert(html, "Title");
+			expectText();
+			expect(windowEl().className).to.not.contain("undefined");
+			click("ok");
+			await promise;
+		});
+
+		it("confirm() shows text, not HTML", async () => {
+			const promise = Window.confirm(html);
+			expectText();
+			click("yes");
+			expect(await promise).to.equal(true);
+		});
+
+		it("prompt() shows text, not HTML", async () => {
+			void Window.prompt({inputLabel: "Name", text: html});
+			expectText();
+			windowEl().remove();
+		});
+	});
 });
