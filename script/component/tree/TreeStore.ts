@@ -18,6 +18,21 @@ export class TreeStore extends Store<TreeRecord> {
 		this.sort = [{isAscending:true, property:'text'}];
 	}
 
+	/**
+	 * The IDs of the expanded nodes. A node with one of these IDs is expanded when it's loaded, also after a reload. A
+	 * {@link Tree} with a stateId saves them.
+	 */
+	public get expandedIds(): string[] {
+		return Object.keys(this.expandedRecordCache);
+	}
+
+	public set expandedIds(ids: string[]) {
+		this.expandedRecordCache = {};
+		for (const id of ids) {
+			this.expandedRecordCache[id] = true;
+		}
+	}
+
 	async reload() {
 
 		//remove children
